@@ -1,0 +1,54 @@
+package com.muhurdar.model;
+
+/**
+ * Audit event catalog. Matches docs/13-audit-events.md one to one; adding or renaming an action
+ * requires updating the catalog document.
+ */
+public enum AuditAction {
+
+  // Change lifecycle
+  CHANGE_CREATED,
+  CHANGE_UPDATED,
+  CHANGE_SUBMITTED,
+  CHANGE_RETURNED_TO_DRAFT,
+  RISK_RAISED,
+  CHANGE_APPROVED,
+  CHANGE_STARTED,
+  RESULT_RECORDED,
+  CHANGE_CLOSED,
+  CHANGE_CANCELLED,
+
+  // Approval steps
+  STEP_APPROVED,
+  STEP_REJECTED,
+  STEP_ADDED,
+  STEP_REASSIGNED,
+  STEPS_VOIDED,
+
+  // Permissions
+  PERMISSION_GRANTED,
+  PERMISSION_GRANT_FAILED,
+  PERMISSION_REVOKED,
+  PERMISSION_EXPIRED,
+
+  // Delegations
+  DELEGATION_CREATED,
+  DELEGATION_ENDED,
+  DELEGATION_EXPIRED,
+
+  // Administration
+  USER_CREATED,
+  USER_UPDATED,
+  USER_DEACTIVATED,
+  USER_ACTIVATED,
+  ROLES_CHANGED,
+  SYSTEM_CREATED,
+  SYSTEM_UPDATED,
+  PERMISSION_DEFINED,
+  SOD_RULE_CREATED,
+  SOD_RULE_DELETED,
+
+  // Identity
+  LOGIN_FAILED,
+  ACCOUNT_LOCKED
+}
