@@ -1,6 +1,10 @@
 spring:
   application:
     name: muhurdar
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
   jpa:
     open-in-view: false
     hibernate:
