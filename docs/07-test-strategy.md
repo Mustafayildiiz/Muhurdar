@@ -48,9 +48,9 @@ Her onay rolünden en az iki kişi vardır; böylece R9 ve vekâlet senaryoları
 ## Test isimlendirme ve yerleri
 | Seviye | Yer | Maven komutu |
 |---|---|---|
-| Unit | `src/test/java`, `*Test` | `mvn test` |
-| Integration | `src/test/java`, `*IT` | `mvn verify -DskipUnitTests` (failsafe) |
-| E2E | `e2e/` modülü, `*E2E` | `mvn -pl e2e verify` |
+| Unit | `app/src/test/java` (ve diğer modüller), `*Test` | `mvn test` |
+| Integration | `app/src/test/java`, `*IT` | `mvn -pl app verify -DskipUnitTests` (failsafe) |
+| E2E | `e2e/` modülü, `*E2E` | `mvn -pl e2e verify -Pe2e` (uygulama ayaktayken) |
 | Agent | `agent/` modülü | `mvn -pl agent exec:java -Dagent.profile=test` |
 
 API testleri ve ajan, istek ve yanıt alanlarını [[Mühürdar/docs/11-api-contract|API Sözleşmesi]]'nden, hata kodlarını [[Mühürdar/docs/12-error-codes|Hata Kodu Kataloğu]]'ndan alır.

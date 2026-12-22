@@ -43,7 +43,9 @@ PostgreSQL 17, Flyway, Maven, MapStruct, JUnit 5, Mockito, Testcontainers, Selen
 No Lombok. DTOs are Java records.
 
 ## Architecture rules
-- Packages under `com.muhurdar`: core, model, repository, service, mapper, web, api, job, dto.
+- Maven modules: root aggregator `pom.xml`; `app` (Spring Boot), `llm` (LlmClient + Gemini), `e2e`, `agent`.
+  `agent` must not depend on `app`.
+- Packages under `com.muhurdar` (in `app`): core, model, repository, service, mapper, web, api, job, dto.
 - All business rules live in `service`. Controllers (web and api) only map and delegate.
 - Web and REST use the same services.
 - Get time only from the injected `Clock`. Time zone Europe/Istanbul.
@@ -59,7 +61,8 @@ No Lombok. DTOs are Java records.
   (the dev/test seed password in profile config is the only exception).
 
 ## Tests
-- Unit `*Test`, integration `*IT` (Testcontainers), E2E `*E2E` in `e2e/`.
+- Unit `*Test`, integration `*IT` (Testcontainers), E2E `*E2E` in `e2e/` (runs only with `-Pe2e`).
+- Commands: `mvn test` (unit), `mvn -pl app verify -DskipUnitTests` (IT), `mvn -pl e2e verify -Pe2e` (E2E, app running).
 - Every invariant test carries `@Tag("R1")` … `@Tag("R11")`; each R rule needs a positive and a negative test.
 - Selenium locates elements only by `data-testid`.
 - Service package coverage must stay ≥ 80 % lines and branches (JaCoCo).

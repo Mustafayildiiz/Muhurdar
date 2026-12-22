@@ -13,12 +13,12 @@ updated: 2026-12-22
 
 - [x] **Faz 0:** GitHub reposu ve proje kaydı
 - [x] **Tasarım:** Figma'da tasarım sistemi, bileşenler, TR/EN ekranlar ve prototip akışları (Faz 1 ile paralel, Faz 2'den önce): [Figma](https://www.figma.com/design/ME2arDzKycf03Ct0fjQl3j)
-- [ ] **Faz 1:** İskelet (Java 25, Spring Boot 4), LICENSE, veritabanı, giriş ve roller, TR/EN i18n altyapısı
-- [ ] **Faz 2:** Onay motoru; değişiklik, yetki talebi ve REVOKE; risk tabanı, iptal ve outcome
-- [ ] **Faz 3:** Unit ve integration testleri, denetim kaydı, JaCoCo eşiği
-- [ ] **Faz 4:** Pipeline, Selenium, Render + Neon deploy, demo hesapları ve gece sıfırlaması
+- [ ] **Faz 1:** İskelet (Java 25, Spring Boot 4), temel CI, veritabanı ve seed, denetim altyapısı, giriş ve roller, TR/EN i18n ve arayüz iskeleti
+- [ ] **Faz 2:** Yönetim ekranları; onay motoru; değişiklik, yetki talebi ve REVOKE; risk tabanı, iptal ve outcome; vekâlet, bildirim ve dashboard
+- [ ] **Faz 3:** Denetim kayıtları ekranı, R1-R11 kural test paketi, JaCoCo eşiği
+- [ ] **Faz 4:** Selenium E2E, tam pipeline, Render + Neon deploy, demo verisi ve gece sıfırlaması
 - [ ] **Faz 5:** Ajan: önce sabit senaryolar ve Replay, sonra Gemini planner
-- [ ] **Faz 6:** Fault lab, ajan karnesi, bildirim ve raporlar
+- [ ] **Faz 6:** Fault lab ve ajan karnesi, Test Analyst, raporlar, plan kalite incelemesi
 
 ## Çalışma biçimi
 Geliştirme, belgelerden üretilen GitHub issue'larıyla yürür ([[Mühürdar/docs/15-development-workflow|Geliştirme Akışı]]). Aşağıdaki promptlar fazların kapsamını özetler ve issue'ların kaynağıdır; ajanlara doğrudan issue verilir.

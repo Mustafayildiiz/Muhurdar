@@ -36,22 +36,26 @@ Muhurdar/
 ├── scripts/           # sync-docs.ps1 vb.
 ├── compose.yaml       # app + postgres (yerel gelistirme)
 ├── Dockerfile
-├── src/main/java/com/muhurdar/
-│   ├── core/          # config, security, exception, clock, i18n
-│   ├── model/         # entity ve enum
-│   ├── repository/
-│   ├── service/       # is kurallari
-│   ├── mapper/        # MapStruct donusturuculeri
-│   ├── web/           # Thymeleaf controller
-│   ├── api/           # REST controller
-│   ├── job/           # zamanlanmis isler
-│   └── dto/           # record tipleri
-├── src/main/resources/
-│   ├── templates/  static/  db/migration/
-│   └── messages_tr.properties  messages_en.properties
-├── src/test/java/     # unit ve integration
-├── e2e/               # Selenium modulu
-├── agent/             # AI test ajani modulu
+├── pom.xml            # kok aggregator (packaging pom); moduller: app, llm, e2e, agent
+├── app/               # Spring Boot uygulamasi
+│   ├── pom.xml
+│   ├── src/main/java/com/muhurdar/
+│   │   ├── core/      # config, security, exception, clock, i18n
+│   │   ├── model/     # entity ve enum
+│   │   ├── repository/
+│   │   ├── service/   # is kurallari
+│   │   ├── mapper/    # MapStruct donusturuculeri
+│   │   ├── web/       # Thymeleaf controller
+│   │   ├── api/       # REST controller
+│   │   ├── job/       # zamanlanmis isler
+│   │   └── dto/       # record tipleri
+│   ├── src/main/resources/
+│   │   ├── templates/  static/  db/migration/
+│   │   └── messages_tr.properties  messages_en.properties
+│   └── src/test/java/ # unit ve integration
+├── llm/               # LlmClient arayuzu ve Gemini uygulamasi (app ve agent kullanir)
+├── e2e/               # Selenium modulu (yalnizca -Pe2e ile calisir)
+├── agent/             # AI test ajani modulu (app'e bagimli degildir)
 ├── LICENSE            # All rights reserved
 └── .github/workflows/  .github/ISSUE_TEMPLATE/  .github/pull_request_template.md
 ```
@@ -64,7 +68,8 @@ Muhurdar/
 - Arayüz metni koda yazılmaz; tüm metinler `messages_tr` ve `messages_en` dosyalarındadır.
 - API hataları `@RestControllerAdvice` ile ProblemDetail (RFC 9457) biçiminde döner. Her hatanın İngilizce bir `code` alanı vardır; kodların tam listesi [[Mühürdar/docs/12-error-codes|Hata Kodu Kataloğu]]'ndadır.
 - Denetim olaylarının adları ve içerikleri [[Mühürdar/docs/13-audit-events|Denetim Olayı Kataloğu]]'ndadır.
-- LLM çağrıları `LlmClient` arayüzü arkasındadır; ilk uygulama Gemini'dir. Anahtar ortam değişkeninden okunur.
+- LLM çağrıları `llm` modülündeki `LlmClient` arayüzü arkasındadır; ilk uygulama Gemini'dir. Anahtar ortam değişkeninden okunur. Uygulama (plan kalite incelemesi) ve ajan bu modülü kullanır; ajan `app` modülüne bağımlı değildir.
+- Maven: kök `pom.xml` yalnızca modülleri toplar. Kökte `mvn verify` app, llm ve agent modüllerinin testlerini çalıştırır; E2E testleri uygulama ayakta olmadığı için yalnızca `-Pe2e` profiliyle çalışır. Uygulama JAR'ı `app/target/` altında oluşur.
 - Eşzamanlı onaylar için optimistic locking (`@Version`) kullanılır.
 - Süresi dolan yetki ve vekâletleri pasife çeken `@Scheduled` iş saatte bir çalışır. Render ücretsiz katmanda uyuduğu için bu iş güvenilir zamanda çalışmayabilir. Bu yüzden asıl güvence, her kullanımda yapılan süre kontrolüdür (R10).
 - Profiller: `dev`, `test`, `demo`, `faultlab`, `prod`. Seed verisi yalnızca `dev`, `test` ve `demo` profillerinde yüklenir ([[Mühürdar/docs/14-seed-data|Seed Verisi]]).

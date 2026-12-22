@@ -19,8 +19,9 @@ flowchart LR
 ## Ana workflow
 - Her aşama ayrı bir GitHub Actions job'ıdır ve `needs` ile bir öncekine bağlıdır.
 - Hat her push'ta ve her PR'da çalışır. PR'larda deploy ve health check atlanır; PR, hattın geri kalanı yeşil olmadan birleştirilemez (main korumalı).
-- Build job'ı önce Spotless ve Checkstyle kontrolünü yapar, sonra testleri atlayarak derler ve paketler (`mvn -DskipTests package`). Biçim, stil veya derleme hatası olursa hat burada durur. Üretilen JAR, sonraki job'lara artifact olarak aktarılır; böylece her aşama aynı paketi test eder ve deploy edilen imaj da bu JAR'dan oluşur.
+- Build job'ı önce Spotless ve Checkstyle kontrolünü yapar, sonra testleri atlayarak derler ve paketler (`mvn -DskipTests package`; JAR `app/target/` altında). Biçim, stil veya derleme hatası olursa hat burada durur. Üretilen JAR, sonraki job'lara artifact olarak aktarılır; böylece her aşama aynı paketi test eder ve deploy edilen imaj da bu JAR'dan oluşur.
 - Integration job'ı JaCoCo eşiğini kontrol eder (service paketinde %80).
+- Hat aşamalı kurulur: ilk issue (proje iskeleti) build, unit ve integration job'larını içeren temel `ci.yml`'ı kurar; böylece ilk PR'dan itibaren her birleştirme yeşil CI ister. E2E, agent ve deploy job'ları ilgili fazlarda bu dosyaya eklenir.
 - Agent job'ları uygulamayı CI içinde Docker Compose ile ayağa kaldırır: bir kez `test`, bir kez `faultlab` profiliyle. Ajan asla canlı demoya karşı çalışmaz.
 - Deploy yalnızca `main` dalında ve önceki tüm job'lar başarılıysa çalışır.
 - Deploy, Build job'ının JAR'ından Docker imajını oluşturur, GitHub Container Registry'ye (`ghcr.io`) commit SHA etiketiyle gönderir ve Render deploy hook'unu bu imaj adresiyle çağırır. Render servisi imajdan çalışır ve otomatik deploy'u kapalıdır.

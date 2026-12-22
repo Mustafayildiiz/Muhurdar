@@ -36,6 +36,7 @@ updated: 2026-12-22
 | REVOKE açma | ✅¹ | ✅² | ✅³ | ✅ | ❌ | ❌ |
 | Denetim kaydı okuma | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Raporlar ve CSV | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| Kullanıcı listesini görme (salt okunur) | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ |
 | Kullanıcı ve rol yönetimi | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Hedef sistem, yetki ve SoD kuralı yönetimi | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 

@@ -35,6 +35,7 @@ updated: 2026-12-22
 - Bağımlılığı kapanmamış issue başlatılmaz.
 
 ## Git
+- Temel CI (build, unit, integration) ilk issue'da kurulur; o PR'dan sonra her PR için zorunludur.
 - `main` korumalıdır: doğrudan push yok; PR, CI tamamen yeşil olmadan ve sahibi onaylamadan birleştirilemez.
 - Dal adı: `<tür>/<issue-no>-<kisa-ad>`, ör. `feat/12-approval-chain`, `fix/31-delegation-expiry`, `test/40-e2e-flows`, `ci/45-deploy`.
 - Commit mesajları Conventional Commits: `feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `ci:`, `chore:`. Konu satırı İngilizce, emir kipi, 72 karakteri geçmez.
@@ -58,6 +59,7 @@ updated: 2026-12-22
 | Biçimi düzelt | `mvn spotless:apply` |
 | Unit testler | `mvn test` |
 | Tüm testler ve kalite kontrolü | `mvn verify` |
-| E2E | `mvn -pl e2e verify` (uygulama Compose ile açıkken) |
+| Yalnızca integration testleri | `mvn -pl app verify -DskipUnitTests` |
+| E2E | `mvn -pl e2e verify -Pe2e` (uygulama Compose ile açıkken) |
 | Ajan | `mvn -pl agent exec:java -Dagent.profile=test` |
 | Belgeleri repoya kopyala | `pwsh scripts/sync-docs.ps1` |
