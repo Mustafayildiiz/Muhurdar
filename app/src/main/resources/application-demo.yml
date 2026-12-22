@@ -1,6 +1,6 @@
 muhurdar:
   demo:
-    password: ${DEMO_PASSWORD}
+    password: ${DEMO_PASSWORD:}
 
 springdoc:
   api-docs:
