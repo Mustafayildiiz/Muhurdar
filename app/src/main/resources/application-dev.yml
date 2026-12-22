@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/muhurdar}
+    username: ${SPRING_DATASOURCE_USERNAME:muhurdar}
+    password: ${SPRING_DATASOURCE_PASSWORD:muhurdar}
+
+muhurdar:
+  seed:
+    password: Muhurdar123
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
