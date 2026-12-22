@@ -36,11 +36,23 @@ updated: 2026-12-22
 
 ## Git
 - Temel CI (build, unit, integration) ilk issue'da kurulur; o PR'dan sonra her PR için zorunludur.
-- `main` korumalıdır: doğrudan push yok; PR, CI tamamen yeşil olmadan ve sahibi onaylamadan birleştirilemez.
+- `main` korumalıdır: doğrudan push yok; PR, CI tamamen yeşil olmadan birleştirilemez.
 - Dal adı: `<tür>/<issue-no>-<kisa-ad>`, ör. `feat/12-approval-chain`, `fix/31-delegation-expiry`, `test/40-e2e-flows`, `ci/45-deploy`.
 - Commit mesajları Conventional Commits: `feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `ci:`, `chore:`. Konu satırı İngilizce, emir kipi, 72 karakteri geçmez.
 - PR başlığı commit kuralıyla aynıdır; açıklama `Closes #<no>` içerir, yapılanları, test sonucunu ve belgeyle çelişkileri listeler.
 - Birleştirme: squash merge. Birleşen dal silinir.
+
+## Roller ve birleştirme
+- **Uygulayıcı ajan:** Bir issue'yu alan Claude Code oturumu. Dal açar, kodu ve testleri yazar, PR açar. Kendi PR'ını birleştirmez.
+- **Koordinatör:** Depo sahibinin birlikte çalıştığı Claude Code oturumu. İssue'ları dağıtır, PR'ları inceler ve birleştirir.
+- Koordinatör bir PR'ı şu koşulların hepsi sağlanınca squash merge ile birleştirir:
+  - CI'daki tüm job'lar yeşil.
+  - Issue'daki kabul kriterlerinin her biri karşılanmış (kod ve testlerle doğrulandı).
+  - Değişiklik issue kapsamında; belgeyle çelişki yok ya da PR açıklamasında belirtilmiş ve sahibine iletilmiş.
+  - "Tamamlandı tanımı"ndaki maddeler sağlanmış.
+- Eksik varsa koordinatör PR'a somut düzeltme isteği yazar; uygulayıcı ajan aynı dalda düzeltir.
+- Birleştirmeden sonra issue `Closes #<no>` ile kapanır; koordinatör bağımlılığı çözülen issue'ları sıradaki ajana verir.
+- Depo sahibi her an PR'ı durdurabilir veya kendisi birleştirebilir. Belgede karar gerektiren bir çelişki varsa koordinatör birleştirmeden önce sahibine sorar.
 - Commit yazarı her zaman depo sahibinin kendi git kimliğidir. Hiçbir commit, PR veya dosyada Claude ya da başka bir yapay zekâ aracı yazar, ortak yazar veya katkıcı olarak geçmez (`Co-Authored-By` satırı yok).
 
 ## Tamamlandı tanımı (her PR için)

@@ -12,7 +12,9 @@ Read this file fully before every task.
   - `docs/13-audit-events.md` – the only allowed audit actions
   - `docs/14-seed-data.md` – users, systems, permissions
   - `docs/15-development-workflow.md` – git, PR and done rules
+  - `docs/16-issues.md` – the full issue backlog (same text as the GitHub issues)
 - UI: Figma file linked in `docs/05-ui-ux-guidelines.md`. If Figma and docs disagree, docs win.
+- `docs/prompts/` are early phase summaries. Issues and the numbered docs win if they differ.
 - Never edit `docs/` yourself. If code and docs conflict, or docs are missing something,
   stop and ask, or note it in the PR description and the issue. Do not guess.
 
@@ -51,7 +53,8 @@ No Lombok. DTOs are Java records.
 - Branch: `<type>/<issue>-<short-name>`, e.g. `feat/12-approval-chain`.
 - Conventional Commits, English, imperative, ≤ 72 chars.
 - PR: title like the commit, body contains `Closes #<issue>`, what changed, test results, doc conflicts.
-- Never push to `main`. Never merge your own PR.
+- Never push to `main`. Never merge your own PR: the coordinator session reviews and squash-merges it
+  when CI is green and every acceptance criterion is met. Fix review comments on the same branch.
 - Commits use the repository owner's git identity. Never add Claude or any AI tool as author,
   co-author or contributor: no `Co-Authored-By` lines, no "Generated with" lines, not in README,
   pom.xml or any other file.

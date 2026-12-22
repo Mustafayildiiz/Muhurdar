@@ -29,7 +29,7 @@ Gorevler:
 5. TR/EN i18n altyapisini kur: messages_tr, messages_en, varsayilan TR, dil secici
 6. ProblemDetail ureten global hata yakalayiciyi ekle
 7. JaCoCo eklentisini ekle (Java 25 bytecode destekleyen surum oldugunu kontrol et)
-8. "Copyright (c) 2026 Mustafa Yildiz. All rights reserved." iceren LICENSE dosyasini ve readme.md'den README.md'yi olustur
+8. "Copyright (c) 2026 Mustafa Yildiz. All rights reserved." iceren LICENSE dosyasini ve README.md'yi guncelle (LICENSE ve README ilk docs commit'inde eklendi; yalnizca eksikleri tamamla)
 
 Kurallar:
 - Java tanimlayicilarinda Turkce karakter yok.

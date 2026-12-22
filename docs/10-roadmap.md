@@ -21,7 +21,7 @@ updated: 2026-12-22
 - [ ] **Faz 6:** Fault lab ve ajan karnesi, Test Analyst, raporlar, plan kalite incelemesi
 
 ## Çalışma biçimi
-Geliştirme, belgelerden üretilen GitHub issue'larıyla yürür ([[Mühürdar/docs/15-development-workflow|Geliştirme Akışı]]). Aşağıdaki promptlar fazların kapsamını özetler ve issue'ların kaynağıdır; ajanlara doğrudan issue verilir.
+Geliştirme, belgelerden üretilen GitHub issue'larıyla yürür ([[Mühürdar/docs/15-development-workflow|Geliştirme Akışı]]). Tüm işler [[Mühürdar/docs/16-issues|Issue Listesi]]'nde, GitHub'dakiyle aynı metinle durur. Aşağıdaki promptlar fazların ilk özetidir; issue'larla farklıysa issue'lar ve numaralı belgeler geçerlidir.
 
 ## Agent promptları (sırayla)
 0. [[Mühürdar/docs/prompts/00-figma-design|Figma Arayüz Tasarımı]]: Prompt 1-3 ile paralel yürütülür, Prompt 4'ten önce bitmelidir
