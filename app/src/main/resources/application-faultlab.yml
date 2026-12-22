@@ -1,0 +1,11 @@
+muhurdar:
+  faultlab:
+    enabled: true
+  seed:
+    password: Muhurdar123
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

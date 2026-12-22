@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Check formatting, style, and package
+        run: mvn -B spotless:check checkstyle:check -DskipTests package
+
+      - name: Upload application JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-jar
+          path: |
+            app/target/muhurdar-app-*.jar
+            !app/target/*.original
+
+  unit:
+    name: unit
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Run unit tests
+        run: mvn -B test
+
+      - name: Upload unit JaCoCo exec
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-unit-exec
+          path: app/target/jacoco/unit.exec
+          if-no-files-found: warn
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: "**/target/surefire-reports/**"
+          if-no-files-found: warn
+
+      - name: Write unit summary
+        if: always()
+        run: |
+          echo "### Unit Tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "Result: \`${{ job.status }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  integration:
+    name: integration
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Download unit JaCoCo exec
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-unit-exec
+          path: app/target/jacoco
+
+      - name: Run integration tests and merge JaCoCo report
+        run: mvn -B -pl app verify -DskipUnitTests
+
+      - name: Upload merged JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-merged-report
+          path: app/target/site/jacoco-merged/
+          if-no-files-found: warn
+
+      - name: Upload integration test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-reports
+          path: app/target/failsafe-reports/**
+          if-no-files-found: warn
+
+      - name: Write integration summary
+        if: always()
+        run: |
+          echo "### Integration Tests & JaCoCo" >> "$GITHUB_STEP_SUMMARY"
+          echo "Result: \`${{ job.status }}\`" >> "$GITHUB_STEP_SUMMARY"
