@@ -4,6 +4,14 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
 
+server:
+  # Trusts X-Forwarded-* only from private proxy addresses, so clients cannot spoof their IP.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
 springdoc:
   api-docs:
     enabled: false

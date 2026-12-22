@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.muhurdar.support.HttpTestClient;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -83,7 +84,9 @@ class ProblemDetailIT {
   private HttpResponse<String> send(String method, String path, String json, String language)
       throws IOException, InterruptedException {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path));
+        HttpRequest.newBuilder()
+            .uri(URI.create("http://localhost:" + port + path))
+            .header("Authorization", HttpTestClient.basic("emp1", HttpTestClient.SEED_PASSWORD));
     if (json == null) {
       builder.method(method, HttpRequest.BodyPublishers.noBody());
     } else {

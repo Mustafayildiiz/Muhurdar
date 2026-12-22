@@ -3,7 +3,6 @@ package com.muhurdar.core.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,10 +35,10 @@ public class GlobalApiExceptionHandler {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(GlobalApiExceptionHandler.class);
 
-  private final WebErrorMessageHelper messageHelper;
+  private final ProblemDetailFactory problemDetailFactory;
 
-  public GlobalApiExceptionHandler(WebErrorMessageHelper messageHelper) {
-    this.messageHelper = messageHelper;
+  public GlobalApiExceptionHandler(ProblemDetailFactory problemDetailFactory) {
+    this.problemDetailFactory = problemDetailFactory;
   }
 
   @ExceptionHandler(BusinessException.class)
@@ -119,13 +118,9 @@ public class GlobalApiExceptionHandler {
       Object[] args,
       List<FieldValidationError> errors,
       HttpServletRequest request) {
-    ProblemDetail problem = ProblemDetail.forStatus(errorCode.getHttpStatus());
-    problem.setType(URI.create("about:blank"));
-    problem.setTitle(errorCode.getTitle());
-    problem.setDetail(messageHelper.resolve(errorCode, LocaleContextHolder.getLocale(), args));
-    problem.setInstance(URI.create(request.getRequestURI()));
-    problem.setProperty("code", errorCode.name());
-    problem.setProperty("errors", errors);
+    ProblemDetail problem =
+        problemDetailFactory.create(
+            errorCode, args, errors, request.getRequestURI(), LocaleContextHolder.getLocale());
     return ResponseEntity.status(errorCode.getHttpStatus())
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);

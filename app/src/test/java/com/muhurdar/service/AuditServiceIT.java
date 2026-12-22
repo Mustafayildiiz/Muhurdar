@@ -10,10 +10,8 @@ import com.muhurdar.model.Role;
 import com.muhurdar.model.User;
 import com.muhurdar.repository.AuditLogRepository;
 import com.muhurdar.repository.UserRepository;
+import com.muhurdar.support.HttpTestClient;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Map;
@@ -112,7 +110,7 @@ class AuditServiceIT {
   void auditEndpointRejectsNonSecurityAndNonAuditorRolesWith403() throws Exception {
     actorHolder.set(saveUser(), Set.of(Role.EMPLOYEE));
 
-    HttpResponse<String> response = get("/api/audit");
+    HttpResponse<String> response = get("/api/audit", "emp1");
     JsonNode body = JSON.readTree(response.body());
 
     assertEquals(403, response.statusCode());
@@ -127,7 +125,7 @@ class AuditServiceIT {
     writer.commitUserUpdate(actor.getId());
 
     HttpResponse<String> response =
-        get("/api/audit?entityType=CHANGE&entityId=100&action=CHANGE_CREATED");
+        get("/api/audit?entityType=CHANGE&entityId=100&action=CHANGE_CREATED", "sec1");
     JsonNode body = JSON.readTree(response.body());
 
     assertEquals(200, response.statusCode());
@@ -136,15 +134,14 @@ class AuditServiceIT {
     assertTrue(body.path("content").get(0).path("createdAt").toString().contains("+03:00"));
 
     actorHolder.set(actor, Set.of(Role.AUDITOR));
-    HttpResponse<String> auditorResponse = get("/api/audit?actorId=" + actor.getId());
+    HttpResponse<String> auditorResponse = get("/api/audit?actorId=" + actor.getId(), "auditor1");
     assertEquals(200, auditorResponse.statusCode());
     assertEquals(2, JSON.readTree(auditorResponse.body()).path("totalElements").intValue());
   }
 
-  private HttpResponse<String> get(String path) throws IOException, InterruptedException {
-    HttpRequest request =
-        HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path)).GET().build();
-    return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+  private HttpResponse<String> get(String path, String username)
+      throws IOException, InterruptedException {
+    return new HttpTestClient(port).api("GET", path, username, HttpTestClient.SEED_PASSWORD);
   }
 
   private User saveUser() {

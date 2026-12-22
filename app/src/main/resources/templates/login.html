@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="#{login.title}"></title>
+</head>
+<body>
+<main>
+  <h1 th:text="#{login.title}"></h1>
+  <p th:if="${errorMessage}" th:text="${errorMessage}" role="alert" data-testid="alert-login-error"></p>
+  <form method="post" th:action="@{/login}">
+    <p>
+      <label for="username" th:text="#{login.username}"></label>
+      <input id="username" name="username" type="text" autocomplete="username" required autofocus
+             data-testid="input-username">
+    </p>
+    <p>
+      <label for="password" th:text="#{login.password}"></label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required
+             data-testid="input-password">
+    </p>
+    <button type="submit" th:text="#{login.submit}" data-testid="btn-login"></button>
+  </form>
+</main>
+</body>
+</html>

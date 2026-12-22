@@ -72,7 +72,7 @@ public class AuditService {
       Map<String, ?> oldValue,
       Map<String, ?> newValue) {
     User actor = currentActorProvider.currentUser().orElse(null);
-    return persist(actor, action, entityType, entityId, oldValue, newValue);
+    return persist(actor, actor == null, action, entityType, entityId, oldValue, newValue);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -82,7 +82,21 @@ public class AuditService {
       Long entityId,
       Map<String, ?> oldValue,
       Map<String, ?> newValue) {
-    return persist(null, action, entityType, entityId, oldValue, newValue);
+    return persist(null, true, action, entityType, entityId, oldValue, newValue);
+  }
+
+  /**
+   * Records an event caused by a person whose identity is not proven, e.g. a failed login. The
+   * actor is unknown, but unlike {@link #recordSystem} the entry is not flagged as a system job.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public AuditLog recordUnauthenticated(
+      AuditAction action,
+      String entityType,
+      Long entityId,
+      Map<String, ?> oldValue,
+      Map<String, ?> newValue) {
+    return persist(null, false, action, entityType, entityId, oldValue, newValue);
   }
 
   @Transactional(readOnly = true)
@@ -177,6 +191,7 @@ public class AuditService {
 
   private AuditLog persist(
       User actor,
+      boolean system,
       AuditAction action,
       String entityType,
       Long entityId,
@@ -184,7 +199,7 @@ public class AuditService {
       Map<String, ?> newValue) {
     Map<String, Object> sanitizedOld = AuditDiffHelper.sanitize(oldValue);
     Map<String, Object> sanitizedNew = AuditDiffHelper.sanitize(newValue);
-    if (actor == null) {
+    if (system) {
       Map<String, Object> withSystem =
           sanitizedNew == null ? new LinkedHashMap<>() : new LinkedHashMap<>(sanitizedNew);
       withSystem.put(SYSTEM_FLAG_KEY, true);
