@@ -5,15 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.repository.Repository;
 
 /**
- * Append-only repository for {@link AuditLog}. Deliberately does not extend JpaRepository so no
- * delete or bulk-update operations are exposed.
+ * Append-only repository for {@link AuditLog}. Deliberately does not extend JpaRepository or
+ * JpaSpecificationExecutor so no delete or bulk-update operations are exposed.
  */
-public interface AuditLogRepository
-    extends Repository<AuditLog, Long>, JpaSpecificationExecutor<AuditLog> {
+public interface AuditLogRepository extends Repository<AuditLog, Long> {
 
   AuditLog save(AuditLog auditLog);
 
