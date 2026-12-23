@@ -26,8 +26,7 @@ public enum NavigationItem {
       "file-text",
       false,
       EnumSet.of(EMPLOYEE, MANAGER, SYSTEM_OWNER, SECURITY)),
-  APPROVALS(
-      "approvals", "/approvals", "inbox", false, EnumSet.of(MANAGER, SYSTEM_OWNER, SECURITY)),
+  APPROVALS("approvals", "/approvals", "inbox", false, EnumSet.of(MANAGER, SYSTEM_OWNER, SECURITY)),
   DELEGATIONS(
       "delegations", "/delegations", "repeat", false, EnumSet.of(MANAGER, SYSTEM_OWNER, SECURITY)),
   NOTIFICATIONS("notifications", "/notifications", "bell", false, EnumSet.allOf(Role.class)),

@@ -1,6 +1,5 @@
 package com.muhurdar.web;
 
-import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.preference.PreferenceCookies;
 import com.muhurdar.core.preference.PreferenceLoginSuccessHandler;
 import com.muhurdar.dto.LocaleUpdateRequest;
@@ -10,7 +9,6 @@ import com.muhurdar.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Pattern;
-import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -19,7 +17,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -69,13 +66,6 @@ public class PreferenceController {
     }
     PreferenceCookies.writeTheme(request, response, chosen);
     return backToReferer(request);
-  }
-
-  /** For example a user who was deactivated while the session is still open. */
-  @ExceptionHandler(BusinessException.class)
-  public void handleBusiness(BusinessException exception, HttpServletResponse response)
-      throws IOException {
-    response.sendError(exception.getErrorCode().getHttpStatus().value());
   }
 
   private static boolean isSignedIn(HttpServletRequest request) {

@@ -274,7 +274,14 @@ class PreferenceIT {
     user.setActive(false);
     userRepository.saveAndFlush(user);
 
-    assertEquals(403, choose(client, "theme", "dark").statusCode());
+    HttpResponse<String> response = choose(client, "theme", "dark");
+    assertEquals(302, response.statusCode());
+    assertTrue(
+        response
+            .headers()
+            .firstValue("Location")
+            .orElseThrow()
+            .endsWith("/login?error=user_inactive"));
 
     assertProfile("emp1", "tr", Theme.SYSTEM);
     assertEquals(Optional.of("system"), client.cookie(THEME_COOKIE));
