@@ -96,6 +96,12 @@ class TemplateTextsTest {
     for (Theme theme : Theme.values()) {
       keys.add("theme." + WebModelAdvice.themeName(theme));
     }
+    keys.addAll(UserAdminController.INVALID_FIELD_MESSAGES.values());
+    keys.addAll(
+        List.of(
+            "users.error.manager_cycle",
+            "users.error.username_taken",
+            "users.error.password_weak"));
     for (String page : List.of("403", "404", "429", "500", "other")) {
       keys.add("error_page." + page + ".title");
       keys.add("error_page." + page + ".text");

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<label th:fragment="label(inputId, text)" class="form-label" th:for="${inputId}">
+  <span th:text="${text}"></span>
+  <span class="md-required" aria-hidden="true" th:text="#{common.required_mark}"></span>
+</label>
+
+<!--/* Message below an invalid field; it belongs after the field with the class is-invalid. */-->
+<p th:fragment="error(inputId, messageKey)" th:if="${messageKey}" th:id="${inputId + '-error'}"
+   class="invalid-feedback" th:data-testid="${'error-' + inputId}">
+  <span class="md-icon md-icon-14 md-icon-alert-circle" aria-hidden="true"></span>
+  <span th:text="#{${messageKey}}"></span>
+</p>
+</body>
+</html>

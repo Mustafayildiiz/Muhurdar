@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
+import com.muhurdar.core.exception.FieldValidationError;
+import com.muhurdar.core.exception.InvalidFieldException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,5 +30,14 @@ class PasswordPolicyTest {
     BusinessException exception =
         assertThrows(BusinessException.class, () -> policy.validate(password));
     assertEquals(ErrorCode.WEAK_PASSWORD, exception.getErrorCode());
+  }
+
+  @Test
+  void rejectsPasswordsBcryptCannotStore() {
+    assertDoesNotThrow(() -> policy.validate("a1" + "x".repeat(70)));
+    // 38 characters, but 74 bytes.
+    InvalidFieldException exception =
+        assertThrows(InvalidFieldException.class, () -> policy.validate("a1" + "ş".repeat(36)));
+    assertEquals(new FieldValidationError("password", "SIZE"), exception.getFieldError());
   }
 }

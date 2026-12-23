@@ -4,6 +4,7 @@ import com.muhurdar.model.Theme;
 import com.muhurdar.model.User;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -15,6 +16,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
+
+  /** Key of the PostgreSQL advisory lock that guards the manager hierarchy. */
+  long HIERARCHY_LOCK_KEY = 8_001L;
 
   Optional<User> findByUsername(String username);
 
@@ -42,6 +46,24 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
       @Param("id") Long id, @Param("theme") Theme theme, @Param("updatedAt") Instant updatedAt);
 
   boolean existsByUsername(String username);
+
+  /** Loads the roles and managers of the users on one page. */
+  @EntityGraph(attributePaths = {"roles", "manager"})
+  List<User> findWithRolesAndManagerByIdIn(Collection<Long> ids);
+
+  /** Reads the manager from the database even when the user is already loaded. */
+  @Query("select u.manager.id from User u where u.id = :id")
+  Optional<Long> findManagerId(@Param("id") Long id);
+
+  /**
+   * Makes changes of the manager hierarchy run one after another until the end of the transaction.
+   * Two parallel changes could otherwise pass the cycle check and build a cycle together.
+   */
+  @Query(
+      value =
+          "select cast(pg_advisory_xact_lock(" + UserRepository.HIERARCHY_LOCK_KEY + ") as text)",
+      nativeQuery = true)
+  String lockManagerHierarchy();
 
   List<User> findByManagerId(Long managerId);
 }

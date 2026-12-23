@@ -61,6 +61,14 @@ public class HttpTestClient {
             .method("PATCH", HttpRequest.BodyPublishers.ofString(json)));
   }
 
+  public HttpResponse<String> postJson(String path, String username, String password, String json)
+      throws IOException, InterruptedException {
+    return send(
+        apiRequest(path, username, password)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(json)));
+  }
+
   public HttpResponse<String> get(String path) throws IOException, InterruptedException {
     return send(request(path).header("Accept", "text/html").GET());
   }

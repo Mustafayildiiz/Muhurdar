@@ -47,6 +47,13 @@ public class GlobalApiExceptionHandler {
     return build(exception.getErrorCode(), exception.getArgs(), List.of(), request);
   }
 
+  @ExceptionHandler(InvalidFieldException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidField(
+      InvalidFieldException exception, HttpServletRequest request) {
+    return build(
+        exception.getErrorCode(), exception.getArgs(), List.of(exception.getFieldError()), request);
+  }
+
   @ExceptionHandler(BindException.class)
   public ResponseEntity<ProblemDetail> handleBind(
       BindException exception, HttpServletRequest request) {

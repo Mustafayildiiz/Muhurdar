@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=${user} ? ${user.fullName} : #{users.new}, activeNav='users', content=~{::content})}">
+<body>
+<!--/* New user when "user" is missing, otherwise the edit form. */-->
+<th:block th:fragment="content"
+          th:with="isNew=${user == null}, locked=${user != null and user.isDemo}">
+  <div class="md-page-header">
+    <div>
+      <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
+        <ol>
+          <li><a th:href="@{/admin/users}" th:text="#{users.title}" data-testid="link-users"></a></li>
+          <li aria-current="page"
+              th:text="${isNew} ? #{users.form.crumb.new}
+                  : (${locked} ? #{users.form.crumb.demo} : #{users.form.crumb.edit})"></li>
+        </ol>
+      </nav>
+      <h1 class="md-page-title" th:text="${isNew} ? #{users.new} : ${user.fullName}"
+          data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{users.form.intro}"></p>
+    </div>
+  </div>
+  <div class="md-stack">
+    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:if="${locked}" class="alert alert-info md-alert" data-testid="alert-demo-locked">
+      <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
+      <div>
+        <p class="md-alert-title" th:text="#{users.demo.title}"></p>
+        <p th:text="#{users.demo.text}"></p>
+      </div>
+    </div>
+
+    <form method="post" class="md-panel md-form"
+          th:action="${isNew} ? @{/admin/users/new} : @{/admin/users/{id}(id=${user.id})}">
+      <h2 class="md-section-title" th:text="#{users.form.section}"></h2>
+
+      <div th:with="error=${fieldErrors['fullName']}">
+        <label th:replace="~{fragments/forms :: label('full-name', #{users.form.full_name})}"></label>
+        <input id="full-name" name="fullName" type="text" class="form-control" maxlength="120"
+               th:value="${form.fullName}" th:classappend="${error} ? 'is-invalid'"
+               th:aria-invalid="${error} ? 'true'"
+               th:aria-describedby="${error} ? 'full-name-error'"
+               autocomplete="off" required th:disabled="${locked}" data-testid="input-full-name">
+        <p th:replace="~{fragments/forms :: error('full-name', ${error})}"></p>
+      </div>
+
+      <div th:with="error=${fieldErrors['username']}">
+        <label th:replace="~{fragments/forms :: label('username', #{users.form.username})}"></label>
+        <input id="username" name="username" type="text" class="form-control" maxlength="64"
+               th:value="${form.username}" th:classappend="${error} ? 'is-invalid'"
+               th:aria-invalid="${error} ? 'true'"
+               th:aria-describedby="${error} ? 'username-error username-hint' : 'username-hint'"
+               autocomplete="off" autocapitalize="none" spellcheck="false" required
+               th:disabled="${!isNew}" data-testid="input-username">
+        <p th:replace="~{fragments/forms :: error('username', ${error})}"></p>
+        <p th:if="${isNew}" id="username-hint" class="form-text"
+           th:text="#{users.form.username_hint}"></p>
+      </div>
+
+      <div th:if="${isNew}" th:with="error=${fieldErrors['password']}">
+        <label th:replace="~{fragments/forms :: label('password', #{users.form.password})}"></label>
+        <input id="password" name="password" type="password" class="form-control"
+               th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+               th:aria-describedby="${error} ? 'password-error password-hint' : 'password-hint'"
+               autocomplete="new-password" required data-testid="input-password">
+        <p th:replace="~{fragments/forms :: error('password', ${error})}"></p>
+        <p id="password-hint" class="form-text" th:text="#{users.form.password_hint}"></p>
+      </div>
+
+      <div th:with="error=${fieldErrors['managerId']}">
+        <label th:replace="~{fragments/forms :: label('manager', #{users.form.manager})}"></label>
+        <select id="manager" name="managerId" class="form-select"
+                th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                th:aria-describedby="${error} ? 'manager-error manager-hint' : 'manager-hint'"
+                required th:disabled="${locked}" data-testid="select-manager">
+          <option th:if="${form.managerId == null}" value="" selected
+                  th:text="#{users.form.manager_choose}"></option>
+          <option value="0" th:text="#{users.form.manager_none}"
+                  th:selected="${form.managerId == 0}"></option>
+          <option th:each="manager : ${managers}" th:value="${manager.id}"
+                  th:text="${manager.fullName + ' (' + manager.username + ')'}"
+                  th:selected="${manager.id == form.managerId}"></option>
+        </select>
+        <p th:replace="~{fragments/forms :: error('manager', ${error})}"></p>
+        <p id="manager-hint" class="form-text" th:text="#{users.form.manager_hint}"></p>
+      </div>
+
+      <fieldset th:disabled="${!isNew}" th:with="error=${fieldErrors['roles']}"
+                th:aria-describedby="${error} ? 'roles-error'"
+                data-testid="checkbox-list-roles">
+        <legend class="form-label" th:text="#{users.form.roles}"></legend>
+        <div th:each="option : ${roleOptions}" class="form-check"
+             th:with="checked=${form.roles.contains(option.value)}, name=#{${option.view.messageKey}}">
+          <input type="checkbox" name="roles" class="form-check-input"
+                 th:id="${'role-' + option.view.slug}" th:value="${option.value}"
+                 th:checked="${checked}" th:classappend="${error} ? 'is-invalid'"
+                 th:data-testid="${'checkbox-role-' + option.view.slug}">
+          <label class="form-check-label" th:for="${'role-' + option.view.slug}"
+                 th:text="${checked and !isNew} ? #{common.assigned(${name})} : ${name}"></label>
+        </div>
+        <p th:replace="~{fragments/forms :: error('roles', ${error})}"></p>
+      </fieldset>
+
+      <div th:with="error=${fieldErrors['locale']}">
+        <label th:replace="~{fragments/forms :: label('locale', #{users.form.locale})}"></label>
+        <select id="locale" name="locale" class="form-select"
+                th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                th:aria-describedby="${error} ? 'locale-error'"
+                required th:disabled="${!isNew}" data-testid="select-locale">
+          <option value="tr" lang="tr" th:text="#{language.tr}"
+                  th:selected="${form.locale == 'tr'}"></option>
+          <option value="en" lang="en" th:text="#{language.en}"
+                  th:selected="${form.locale == 'en'}"></option>
+        </select>
+        <p th:replace="~{fragments/forms :: error('locale', ${error})}"></p>
+      </div>
+
+      <fieldset th:disabled="${locked}" th:with="active=${form.active != false}">
+        <legend class="form-label" th:text="#{users.form.status}"></legend>
+        <div class="form-check">
+          <input id="status-active" type="radio" name="active" value="true" class="form-check-input"
+                 th:checked="${active}" data-testid="radio-status-active">
+          <label class="form-check-label" for="status-active"
+                 th:text="${locked and active} ? #{common.selected(#{users.status.active})}
+                     : #{users.status.active}"></label>
+        </div>
+        <div class="form-check">
+          <input id="status-passive" type="radio" name="active" value="false"
+                 class="form-check-input" th:checked="${!active}" data-testid="radio-status-passive">
+          <label class="form-check-label" for="status-passive"
+                 th:text="${locked and !active} ? #{common.selected(#{users.status.passive_hint})}
+                     : #{users.status.passive_hint}"></label>
+        </div>
+      </fieldset>
+
+      <div class="md-form-actions">
+        <a th:href="@{/admin/users}" class="btn btn-link" th:text="#{common.cancel}"
+           data-testid="btn-cancel-form"></a>
+        <button type="submit" class="btn btn-primary" th:disabled="${locked}"
+                th:text="#{common.save}" data-testid="btn-save-user"></button>
+      </div>
+    </form>
+  </div>
+</th:block>
+</body>
+</html>
