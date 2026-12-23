@@ -30,7 +30,18 @@ public record SystemChangeForm(
     Long version) {
 
   public SystemChangeForm {
+    description = withShortLineBreaks(description);
+    steps = withShortLineBreaks(steps);
+    backoutPlan = withShortLineBreaks(backoutPlan);
     checklist = checklist == null ? List.of() : checklist;
+  }
+
+  /**
+   * Browsers count a line break as one character but send two, so a text within the limit of its
+   * field would be too long for the server.
+   */
+  private static String withShortLineBreaks(String text) {
+    return text == null ? null : text.replace("\r\n", "\n");
   }
 
   static SystemChangeForm empty() {

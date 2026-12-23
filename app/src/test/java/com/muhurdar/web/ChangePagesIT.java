@@ -265,6 +265,33 @@ class ChangePagesIT {
   }
 
   @Test
+  void lineBreaksCountOnceLikeInTheBrowser() throws Exception {
+    // 4000 characters for the browser, 5999 in the request.
+    String text = "a\r\n".repeat(1999) + "bc";
+
+    HttpResponse<String> response =
+        post(
+            NEW,
+            "title=A&description="
+                + encode(text)
+                + "&steps="
+                + encode(text)
+                + "&backoutPlan="
+                + encode(text)
+                + "&riskLevel=HIGH&targetSystemId="
+                + systemId(ERP));
+
+    assertEquals(302, response.statusCode(), response.body());
+    assertEquals(
+        4000,
+        jdbcTemplate.queryForObject("SELECT length(description) FROM changes", Integer.class));
+    assertEquals(
+        400,
+        post(NEW, form("A", ERP, "HIGH") + "&steps=" + encode(text + "d")).statusCode(),
+        "one character too many");
+  }
+
+  @Test
   void unknownTargetSystemIsReportedAtItsField() throws Exception {
     HttpResponse<String> response =
         post(NEW, "title=A&description=B&riskLevel=HIGH&targetSystemId=999999");
