@@ -95,7 +95,7 @@ class TimelineStepTest {
 
     TimelineStep step = TimelineStep.of(change(ChangeStatus.APPROVED, decided)).getFirst();
 
-    assertEquals("Burak Demir", step.approver());
+    assertEquals("mgr1", step.approver().username());
     assertEquals("Elif Kaya", step.delegate());
     assertEquals("Uygun", step.comment());
   }

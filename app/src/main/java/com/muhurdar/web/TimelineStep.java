@@ -3,6 +3,7 @@ package com.muhurdar.web;
 import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.UserRef;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.Decision;
 import java.time.OffsetDateTime;
@@ -16,12 +17,12 @@ import java.util.Locale;
  * @param time when the step was decided or voided, or since when it has been waiting for its
  *     decision; null when that is unknown
  * @param delegate who decided in place of the approver; null when nobody did
- * @param yours whether the step waits for the user who looks at it
+ * @param yours whether the step waits for the user who looks at it, as the approver or a delegate
  */
 public record TimelineStep(
     int order,
     RoleView role,
-    String approver,
+    UserRef approver,
     State state,
     OffsetDateTime time,
     String delegate,
@@ -90,7 +91,7 @@ public record TimelineStep(
     return new TimelineStep(
         step.stepOrder(),
         RoleView.of(step.requiredRole()),
-        step.approver().fullName(),
+        step.approver(),
         state,
         time,
         step.actedAsDelegate() ? step.actedBy().fullName() : null,

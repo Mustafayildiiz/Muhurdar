@@ -246,6 +246,8 @@ class ApprovalPagesIT {
   void timelineNamesTheDelegateWhoDecided() throws Exception {
     Long id = submitted("emp1");
     signIn("mgr2");
+    assertTrue(
+        page(CHANGES + "/" + id).contains(">Waiting for a decision (your turn as a delegate)<"));
 
     decide(INBOX, id, "approve", versionOf(id), "");
 
