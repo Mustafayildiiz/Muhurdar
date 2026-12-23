@@ -415,6 +415,7 @@
 
 .md-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--md-space-2);
 }
@@ -443,6 +444,10 @@
   .md-columns > aside {
     flex: 1 0 100%;
   }
+}
+
+.md-alert + .md-columns {
+  margin-top: var(--md-space-4);
 }
 
 .md-columns .md-form {
