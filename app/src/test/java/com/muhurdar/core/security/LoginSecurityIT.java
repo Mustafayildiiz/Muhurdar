@@ -2,6 +2,7 @@ package com.muhurdar.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -279,6 +280,14 @@ class LoginSecurityIT {
       String csp = response.headers().firstValue("Content-Security-Policy").orElse("");
       assertTrue(csp.contains("default-src 'self'"));
       assertFalse(csp.contains("unsafe"));
+    }
+  }
+
+  @Test
+  void staticAssetsNeedNoLogin() throws Exception {
+    for (String path :
+        List.of("/css/x", "/js/x", "/fonts/x", "/img/x", "/webjars/x", "/favicon.svg")) {
+      assertNotEquals(302, client.get(path).statusCode(), path);
     }
   }
 

@@ -7,12 +7,14 @@ import static com.muhurdar.model.Role.MANAGER;
 import static com.muhurdar.model.Role.SECURITY;
 import static com.muhurdar.model.Role.SYSTEM_OWNER;
 
+import com.muhurdar.core.preference.PreferenceLoginSuccessHandler;
 import com.muhurdar.core.security.ApiSecurityErrorHandler;
 import com.muhurdar.core.security.LoginAuthenticationProvider;
 import com.muhurdar.core.security.LoginRateLimiter;
 import com.muhurdar.core.security.WebLoginFailureHandler;
 import com.muhurdar.model.Role;
 import com.muhurdar.service.LoginService;
+import com.muhurdar.service.UserService;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import org.springframework.context.annotation.Bean;
@@ -110,10 +112,15 @@ public class SecurityConfig {
   @Bean
   @Order(2)
   public SecurityFilterChain webSecurityFilterChain(
-      HttpSecurity http, AuthenticationManager authenticationManager) throws Exception {
+      HttpSecurity http, AuthenticationManager authenticationManager, UserService userService)
+      throws Exception {
     return http.authenticationManager(authenticationManager)
         .headers(SecurityConfig::securityHeaders)
-        .formLogin(form -> form.loginPage("/login").failureHandler(new WebLoginFailureHandler()))
+        .formLogin(
+            form ->
+                form.loginPage("/login")
+                    .successHandler(new PreferenceLoginSuccessHandler(userService))
+                    .failureHandler(new WebLoginFailureHandler()))
         .logout(logout -> logout.logoutSuccessUrl("/login").permitAll())
         .authorizeHttpRequests(
             auth ->
@@ -122,14 +129,18 @@ public class SecurityConfig {
                     .requestMatchers(
                         // Not form.permitAll(): that would block "/login?error=...".
                         "/login",
+                        "/preferences/**",
                         HEALTH_ENDPOINT,
                         "/swagger-ui.html",
                         "/swagger-ui/**",
                         "/v3/api-docs/**",
                         "/css/**",
                         "/js/**",
+                        "/fonts/**",
+                        "/img/**",
                         "/webjars/**",
-                        "/favicon.ico")
+                        "/favicon.ico",
+                        "/favicon.svg")
                     .permitAll()
                     .requestMatchers("/changes", "/changes/new", "/access-requests/**")
                     .hasAnyRole(RECORD_CREATORS)
