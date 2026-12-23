@@ -88,7 +88,7 @@
   margin: 0;
 }
 
-.md-table:not(.md-matrix) > tbody > tr > td {
+.md-table:where(:not(.md-matrix)) > tbody > tr > td {
   padding-top: var(--md-space-3);
   padding-bottom: var(--md-space-3);
 }
@@ -131,7 +131,7 @@
 }
 
 .md-table .md-mono {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Role matrix: activities down, roles across. */
@@ -149,6 +149,7 @@
 }
 
 .md-matrix .md-state {
+  vertical-align: middle;
   font-weight: 400;
 }
 
@@ -319,7 +320,8 @@
   max-width: 720px;
 }
 
-.md-form .form-text {
+.md-form .form-text,
+.md-form-row .form-text {
   margin: var(--md-space-1) 0 0;
 }
 

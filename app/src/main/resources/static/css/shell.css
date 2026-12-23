@@ -327,6 +327,11 @@
   min-width: 0;
 }
 
+/* Links to a part of the page stop below the sticky top bar. */
+:root {
+  scroll-padding-top: calc(64px + var(--md-space-4));
+}
+
 .md-topbar {
   position: sticky;
   top: 0;
