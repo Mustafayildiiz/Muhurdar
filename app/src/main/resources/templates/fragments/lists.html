@@ -12,6 +12,14 @@
      data-testid="btn-clear-filters"></a>
 </section>
 
+<!--/* A filter in use; the link removes it. url: address of the list without the filter. */-->
+<a th:fragment="chip(name, label, value, url)" th:href="@{${url}}" class="md-chip"
+   th:data-testid="${'chip-filter-' + name}">
+  <span th:text="#{filter.chip(${label}, ${value})}"></span>
+  <span class="md-icon md-icon-14 md-icon-x" aria-hidden="true"></span>
+  <span class="visually-hidden" th:text="#{filter.remove}"></span>
+</a>
+
 <!--/* pagination: PaginationView, summary: text such as "1–12 / 12". */-->
 <nav th:fragment="pagination(pagination, summary)" class="md-pagination"
      th:aria-label="#{pagination.label}" data-testid="pagination">

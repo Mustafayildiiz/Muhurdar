@@ -11,13 +11,14 @@
     <a th:href="@{/}" class="md-logo-link d-lg-none" th:aria-label="#{app.name}">
       <span class="md-logo-mark" aria-hidden="true"></span>
     </a>
-    <!--/* The search itself arrives with the records list. */-->
-    <div class="md-search d-none d-lg-flex">
+    <!--/* The results are shown in the record list, so only its users can search. */-->
+    <form th:if="${shell.canListRecords()}" method="get" th:action="@{/changes}" role="search"
+          class="md-search d-none d-lg-flex">
       <span class="md-icon md-icon-search" aria-hidden="true"></span>
-      <input type="search" disabled th:placeholder="#{search.placeholder}"
-             th:aria-label="#{search.label}" th:title="#{common.coming_soon}"
+      <input type="search" name="q" maxlength="150" th:value="${recordQuery}"
+             th:placeholder="#{search.placeholder}" th:aria-label="#{search.label}"
              data-testid="input-global-search">
-    </div>
+    </form>
   </div>
   <div class="md-topbar-group md-topbar-tools">
     <form th:replace="~{fragments/preferences :: language}"></form>

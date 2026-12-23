@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=${change.displayNo}, activeNav='changes', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div th:replace="~{fragments/alerts :: toast(#{changes.saved.title},
+      ${savedChange} ? #{changes.saved.text(${savedChange})})}"></div>
+
+  <div class="md-page-header md-record-header">
+    <div>
+      <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
+        <ol>
+          <li th:if="${shell.canListRecords()}">
+            <a th:href="@{/changes}" th:text="#{changes.title}" data-testid="link-changes"></a>
+          </li>
+          <li aria-current="page" th:text="${change.displayNo}"></li>
+        </ol>
+      </nav>
+      <p class="md-record-meta">
+        <span class="md-mono-strong" th:text="${change.displayNo}" data-testid="record-no"></span>
+        <span th:replace="~{fragments/change :: type(${type})}"></span>
+      </p>
+      <h1 class="md-page-title md-record-title" th:text="${change.title}"
+          data-testid="page-title"></h1>
+      <p class="md-record-badges">
+        <span th:replace="~{fragments/change :: status(${status})}"></span>
+        <th:block th:replace="~{fragments/risk :: badge(${change.riskLevel})}"></th:block>
+        <span class="md-record-floor" th:switch="${change.riskFloor.name()}"
+              data-testid="risk-floor">
+          <th:block th:case="'LOW'" th:text="#{changes.floor(#{risk.low})}"></th:block>
+          <th:block th:case="'MEDIUM'" th:text="#{changes.floor(#{risk.medium})}"></th:block>
+          <th:block th:case="'HIGH'" th:text="#{changes.floor(#{risk.high})}"></th:block>
+        </span>
+      </p>
+    </div>
+    <a th:if="${canEdit}" th:href="@{/changes/{id}/edit(id=${change.id})}" class="btn btn-outline"
+       data-testid="btn-edit">
+      <span class="md-icon md-icon-pencil" aria-hidden="true"></span>
+      <span th:text="#{common.edit}"></span>
+    </a>
+  </div>
+
+  <div class="md-columns">
+    <div>
+      <ul class="nav nav-tabs md-tabs">
+        <li class="nav-item">
+          <a class="nav-link active" href="#record" aria-current="page"
+             th:text="#{changes.tab.info}" data-testid="tab-info"></a>
+        </li>
+      </ul>
+      <div id="record" class="md-panel md-record">
+        <section>
+          <h2 class="md-section-title" th:text="#{changes.section.general}"></h2>
+          <dl class="md-facts">
+            <div>
+              <dt th:text="#{changes.requester}"></dt>
+              <dd th:text="${change.requester.fullName}" data-testid="record-requester"></dd>
+            </div>
+            <div th:if="${change.systemChange}">
+              <dt th:text="#{changes.system}"></dt>
+              <dd th:text="${change.systemChange.targetSystem.name}"
+                  data-testid="record-target-system"></dd>
+            </div>
+            <div th:if="${change.systemChange}">
+              <dt th:text="#{changes.planned}"></dt>
+              <dd data-testid="record-planned-at">
+                <th:block th:if="${change.plannedAt}">
+                  <time th:replace="~{fragments/change :: date-time(${change.plannedAt})}"></time>
+                </th:block>
+                <span th:unless="${change.plannedAt}" class="md-missing"
+                      th:text="#{changes.missing}"></span>
+              </dd>
+            </div>
+            <div>
+              <dt th:text="#{changes.created}"></dt>
+              <dd><time th:replace="~{fragments/change :: date-time(${change.createdAt})}"></time></dd>
+            </div>
+            <div th:if="${change.description}">
+              <dt th:text="#{changes.description}"></dt>
+              <dd class="md-multiline" th:text="${change.description}"
+                  data-testid="record-description"></dd>
+            </div>
+          </dl>
+        </section>
+        <th:block th:if="${change.systemChange}" th:object="${change.systemChange}">
+          <section>
+            <h2 class="md-section-title" th:text="#{changes.steps}"></h2>
+            <p th:if="*{steps}" class="md-multiline" th:text="*{steps}"
+               data-testid="record-steps"></p>
+            <p th:unless="*{steps}" class="md-missing" th:text="#{changes.missing}"></p>
+          </section>
+          <section>
+            <h2 class="md-section-title" th:text="#{changes.backout}"></h2>
+            <p th:if="*{backoutPlan}" class="md-multiline" th:text="*{backoutPlan}"
+               data-testid="record-backout-plan"></p>
+            <p th:unless="*{backoutPlan}" class="md-missing" th:text="#{changes.missing}"></p>
+          </section>
+          <section>
+            <h2 class="md-section-title" th:text="#{changes.checklist}"></h2>
+            <ul th:unless="*{#lists.isEmpty(checklist)}" class="md-checklist"
+                data-testid="record-checklist">
+              <li th:each="item : *{checklist}">
+                <span class="md-tick" aria-hidden="true">
+                  <span class="md-icon md-icon-14 md-icon-check"></span>
+                </span>
+                <span th:text="${item}"></span>
+              </li>
+            </ul>
+            <p th:if="*{#lists.isEmpty(checklist)}" class="md-missing"
+               th:text="#{changes.missing}"></p>
+          </section>
+        </th:block>
+      </div>
+    </div>
+    <aside class="md-panel md-panel-list" aria-labelledby="timeline-title"
+           data-testid="card-timeline">
+      <h2 class="md-section-title" id="timeline-title" th:text="#{changes.timeline}"></h2>
+      <p th:if="${#lists.isEmpty(change.approvalSteps)}" class="form-text"
+         th:text="#{changes.timeline.empty}" data-testid="empty-timeline"></p>
+    </aside>
+  </div>
+</th:block>
+</body>
+</html>
