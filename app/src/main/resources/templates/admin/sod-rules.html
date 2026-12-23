@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{sod.title}, activeNav='sod', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <h1 class="md-page-title" th:text="#{sod.title}" data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{sod.intro}"></p>
+    </div>
+  </div>
+  <div class="md-stack">
+    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: success(
+        ${savedRule} ? #{sod.saved(${savedRule.permissionA.code}, ${savedRule.permissionB.code})},
+        'alert-sod-saved')}"></div>
+    <div th:replace="~{fragments/alerts :: success(
+        ${deletedRule}
+            ? #{sod.deleted(${deletedRule.permissionA.code}, ${deletedRule.permissionB.code})},
+        'alert-sod-deleted')}"></div>
+
+    <p th:if="${#lists.isEmpty(rules)}" class="md-panel" th:text="#{sod.empty}"
+       data-testid="empty-state"></p>
+    <div th:unless="${#lists.isEmpty(rules)}" class="md-table-panel">
+      <table class="table md-table" data-testid="tbl-sod-rules">
+        <thead>
+          <tr>
+            <th scope="col" th:text="#{sod.first}"></th>
+            <th scope="col" th:text="#{sod.second}"></th>
+            <th scope="col" th:text="#{sod.description}"></th>
+            <th scope="col" th:text="#{sod.column.action}"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="rule : ${rules}" th:data-testid="${'row-sod-rule-' + rule.id}">
+            <td class="md-mono" th:text="${rule.permissionA.code}"></td>
+            <td class="md-mono" th:text="${rule.permissionB.code}"></td>
+            <td th:text="${rule.description}"></td>
+            <td>
+              <form method="post" th:action="@{/admin/sod-rules/{id}/delete(id=${rule.id})}">
+                <button type="submit" class="btn btn-outline"
+                        th:aria-label="#{sod.delete_for(${rule.permissionA.code}, ${rule.permissionB.code})}"
+                        th:data-testid="${'btn-delete-sod-rule-' + rule.id}">
+                  <span class="md-icon md-icon-trash" aria-hidden="true"></span>
+                  <span th:text="#{sod.delete}"></span>
+                </button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="md-panel md-panel-list">
+      <h2 class="md-section-title" th:text="#{sod.new}"></h2>
+      <form method="post" class="md-form-row" th:action="@{/admin/sod-rules}">
+        <div th:with="error=${fieldErrors['permissionAId']}">
+          <label th:replace="~{fragments/forms :: label('sod-first', #{sod.first})}"></label>
+          <select id="sod-first" name="permissionAId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'sod-first-error'"
+                  required data-testid="select-sod-first">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:replace="~{admin/sod-rules :: permission-options(${form.permissionAId})}"></th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('sod-first', ${error})}"></p>
+        </div>
+        <div th:with="error=${fieldErrors['permissionBId']}">
+          <label th:replace="~{fragments/forms :: label('sod-second', #{sod.second})}"></label>
+          <select id="sod-second" name="permissionBId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'sod-second-error'"
+                  required data-testid="select-sod-second">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:replace="~{admin/sod-rules :: permission-options(${form.permissionBId})}"></th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('sod-second', ${error})}"></p>
+        </div>
+        <div th:with="error=${fieldErrors['description']}">
+          <label th:replace="~{fragments/forms :: label('sod-description', #{sod.description})}"></label>
+          <input id="sod-description" name="description" type="text" class="form-control"
+                 maxlength="500" th:value="${form.description}"
+                 th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'sod-description-error'"
+                 autocomplete="off" required data-testid="input-sod-description">
+          <p th:replace="~{fragments/forms :: error('sod-description', ${error})}"></p>
+        </div>
+        <button type="submit" class="btn btn-primary" data-testid="btn-add-sod-rule">
+          <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+          <span th:text="#{sod.add}"></span>
+        </button>
+      </form>
+    </section>
+  </div>
+</th:block>
+
+<th:block th:fragment="permission-options(selectedId)">
+  <optgroup th:each="system : ${systems}" th:unless="${#lists.isEmpty(system.permissions)}"
+            th:label="${system.name}">
+    <option th:each="permission : ${system.permissions}" th:value="${permission.id}"
+            th:text="${permission.code}" th:selected="${permission.id == selectedId}"></option>
+  </optgroup>
+</th:block>
+</body>
+</html>

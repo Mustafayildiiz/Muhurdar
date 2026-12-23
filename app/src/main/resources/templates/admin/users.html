@@ -12,11 +12,8 @@
     </a>
   </div>
   <div class="md-stack">
-    <div th:if="${savedName}" class="alert alert-success md-alert" role="status"
-         data-testid="alert-user-saved">
-      <span class="md-icon md-icon-20 md-icon-check-circle" aria-hidden="true"></span>
-      <p th:text="#{users.saved(${savedName})}"></p>
-    </div>
+    <div th:replace="~{fragments/alerts :: success(
+        ${savedName} ? #{users.saved(${savedName})}, 'alert-user-saved')}"></div>
 
     <form method="get" th:action="@{/admin/users}" class="md-panel md-filters" role="search"
           th:aria-label="#{filter.label}">

@@ -50,8 +50,6 @@ public class UserAdminService {
   private static final String FULL_NAME = "fullName";
   private static final String MANAGER_ID = "managerId";
   private static final String ROLES = "roles";
-  private static final Set<Role> APPROVER_ROLES =
-      Set.of(Role.MANAGER, Role.SYSTEM_OWNER, Role.SECURITY);
   private static final int MAX_PAGE_SIZE = 100;
   private static final Set<String> SORTABLE_FIELDS =
       Set.of("id", "username", FULL_NAME, "createdAt");
@@ -259,7 +257,7 @@ public class UserAdminService {
   }
 
   private static boolean addsApproverRole(List<Role> before, Set<Role> after) {
-    return after.stream().anyMatch(role -> APPROVER_ROLES.contains(role) && !before.contains(role));
+    return after.stream().anyMatch(role -> role.isApproverRole() && !before.contains(role));
   }
 
   /** How many users hold each role, whether active or not. */

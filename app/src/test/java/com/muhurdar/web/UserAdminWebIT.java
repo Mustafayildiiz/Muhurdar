@@ -1,17 +1,21 @@
 package com.muhurdar.web;
 
+import static com.muhurdar.support.HtmlPage.countOf;
+import static com.muhurdar.support.HtmlPage.has;
+import static com.muhurdar.support.HtmlPage.isSelected;
+import static com.muhurdar.support.HtmlPage.location;
+import static com.muhurdar.support.HtmlPage.tag;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.muhurdar.support.HtmlPage;
 import com.muhurdar.support.HttpTestClient;
 import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -191,7 +195,7 @@ class UserAdminWebIT {
   }
 
   @Test
-  void editFormChangesNameManagerAndStatusOnly() throws Exception {
+  void editFormChangesEverythingButUsernameAndLanguage() throws Exception {
     signIn("admin1");
     String url = LIST + "/" + idOf("emp1");
     String form = page(url);
@@ -199,14 +203,17 @@ class UserAdminWebIT {
         () -> assertFalse(tag(form, "input-full-name").contains("disabled")),
         () -> assertTrue(tag(form, "input-username").contains("disabled")),
         () -> assertTrue(tag(form, "select-locale").contains("disabled")),
-        () -> assertTrue(tag(form, "checkbox-list-roles").contains("disabled")),
+        () -> assertFalse(tag(form, "checkbox-list-roles").contains("disabled")),
         () -> assertTrue(tag(form, "checkbox-role-employee").contains("checked")),
         () -> assertFalse(has(form, "input-password")),
         () -> assertTrue(isSelected(form, idOf("mgr1").toString())),
         () -> assertFalse(form.contains("<option value=\"" + idOf("emp1") + "\"")));
 
     HttpResponse<String> saved =
-        post(url, "fullName=Can+Kara&managerId=0&active=false&username=hile&roles=ADMIN&locale=en");
+        post(
+            url,
+            "fullName=Can+Kara&managerId=0&active=false&username=hile&locale=en"
+                + "&roles=MANAGER&roles=AUDITOR");
 
     assertEquals(302, saved.statusCode(), saved.body());
     assertEquals(
@@ -216,7 +223,32 @@ class UserAdminWebIT {
                 + " WHERE username = 'emp1' AND manager_id IS NULL",
             (row, number) ->
                 List.of(row.getString(1), row.getString(2), row.getBoolean(3), row.getString(4))));
-    assertTrue(tag(page(url), "checkbox-role-employee").contains("checked"));
+    String after = page(url);
+    assertFalse(tag(after, "checkbox-role-employee").contains("checked"));
+    assertTrue(tag(after, "checkbox-role-manager").contains("checked"));
+    assertTrue(tag(after, "checkbox-role-auditor").contains("checked"));
+  }
+
+  @Test
+  void rejectedRolesAreExplainedAndNothingIsSaved() throws Exception {
+    signIn("admin1");
+    String url = LIST + "/" + idOf("admin1");
+
+    HttpResponse<String> selfApprover =
+        post(url, "fullName=Yeni+Ad&managerId=0&active=true&roles=ADMIN&roles=SECURITY");
+    HttpResponse<String> noRole = post(url, "fullName=Yeni+Ad&managerId=0&active=true");
+
+    assertEquals(422, selfApprover.statusCode());
+    String page = selfApprover.body();
+    assertAll(
+        () -> assertTrue(page.contains(">ADMIN_SELF_APPROVER_ROLE<")),
+        () -> assertTrue(has(page, "error-roles")),
+        () -> assertTrue(tag(page, "checkbox-role-security").contains("checked")),
+        () -> assertTrue(tag(page, "input-full-name").contains("value=\"Yeni Ad\"")));
+    assertEquals(400, noRole.statusCode());
+    assertTrue(has(noRole.body(), "error-roles"));
+    assertEquals("Onur Kurt", nameOf("admin1"));
+    assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs", Integer.class));
   }
 
   @Test
@@ -224,7 +256,9 @@ class UserAdminWebIT {
     signIn("admin1");
 
     HttpResponse<String> response =
-        post(LIST + "/" + idOf("mgr1"), "fullName=Yeni+Ad&active=true&managerId=" + idOf("emp1"));
+        post(
+            LIST + "/" + idOf("mgr1"),
+            "fullName=Yeni+Ad&active=true&roles=MANAGER&managerId=" + idOf("emp1"));
 
     assertEquals(422, response.statusCode());
     String page = response.body();
@@ -267,7 +301,7 @@ class UserAdminWebIT {
     }
     assertTrue(form.contains(">Çalışan (atanmış)<"));
 
-    HttpResponse<String> forced = post(url, "fullName=X&managerId=0&active=false");
+    HttpResponse<String> forced = post(url, "fullName=X&managerId=0&active=false&roles=ADMIN");
     assertEquals(403, forced.statusCode());
     assertTrue(forced.body().contains(">DEMO_ACCOUNT_LOCKED<"));
     assertTrue(tag(forced.body(), "input-full-name").contains("value=\"Can Yılmaz\""));
@@ -279,7 +313,7 @@ class UserAdminWebIT {
     signIn("admin1");
 
     assertEquals(404, client.get(LIST + "/999999").statusCode());
-    assertEquals(404, post(LIST + "/999999", "fullName=X&managerId=0").statusCode());
+    assertEquals(404, post(LIST + "/999999", "fullName=X&managerId=0&roles=ADMIN").statusCode());
   }
 
   @Test
@@ -322,35 +356,8 @@ class UserAdminWebIT {
         + active;
   }
 
-  private static boolean isSelected(String page, String value) {
-    return Pattern.compile("<option value=\"" + value + "\"\\s+selected").matcher(page).find();
-  }
-
   private String row(String page, String username) {
-    String start = "row-user-" + idOf(username) + "\"";
-    int from = page.indexOf(start);
-    assertTrue(from >= 0, username);
-    return page.substring(from, page.indexOf("</tr>", from));
-  }
-
-  /** The start tag that carries the test id. */
-  private static String tag(String page, String testId) {
-    Matcher matcher =
-        Pattern.compile("<[a-z]+\\s[^>]*data-testid=\"" + testId + "\"[^>]*>").matcher(page);
-    assertTrue(matcher.find(), testId);
-    return matcher.group();
-  }
-
-  private static boolean has(String page, String testId) {
-    return page.contains("data-testid=\"" + testId + "\"");
-  }
-
-  private static long countOf(String page, String testIdPrefix) {
-    return Pattern.compile("data-testid=\"" + testIdPrefix).matcher(page).results().count();
-  }
-
-  private static String location(HttpResponse<String> response) {
-    return response.headers().firstValue("Location").orElse("");
+    return HtmlPage.row(page, "row-user-" + idOf(username));
   }
 
   private Long idOf(String username) {

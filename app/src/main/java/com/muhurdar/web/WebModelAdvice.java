@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -44,6 +45,12 @@ public class WebModelAdvice {
   @ModelAttribute("shell")
   public ShellView shell(@AuthenticationPrincipal AuthenticatedUser user) {
     return user == null ? null : ShellView.of(userService.currentProfile());
+  }
+
+  /** Pages read the errors of their fields from here; a rejected form replaces it. */
+  @ModelAttribute(FormHandler.FIELD_ERRORS)
+  public Map<String, String> fieldErrors() {
+    return Map.of();
   }
 
   /**

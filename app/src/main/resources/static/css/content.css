@@ -88,12 +88,12 @@
   margin: 0;
 }
 
-.md-table > tbody > tr > td {
+.md-table:not(.md-matrix) > tbody > tr > td {
   padding-top: var(--md-space-3);
   padding-bottom: var(--md-space-3);
 }
 
-.md-table > tbody > tr:last-child > td {
+.md-table > tbody > tr:last-child > :is(td, th) {
   border-bottom: 0;
 }
 
@@ -109,6 +109,72 @@
   display: block;
   margin-top: var(--md-space-1);
   color: var(--md-text-secondary);
+}
+
+/* A list inside a panel that also has a heading or a form. */
+.md-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-3);
+}
+
+.md-table-scroll {
+  overflow-x: auto;
+}
+
+.md-table-scroll > .md-table > thead > tr > th:first-child {
+  border-top-left-radius: var(--md-radius-lg);
+}
+
+.md-table-scroll > .md-table > thead > tr > th:last-child {
+  border-top-right-radius: var(--md-radius-lg);
+}
+
+.md-table .md-mono {
+  overflow-wrap: anywhere;
+}
+
+/* Role matrix: activities down, roles across. */
+.md-matrix > thead > tr > th {
+  color: var(--md-text-primary);
+}
+
+.md-matrix > :is(thead, tbody) > tr > :is(th, td):not(:first-child) {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.md-matrix > tbody > tr > th {
+  font-weight: 400;
+}
+
+.md-matrix .md-state {
+  font-weight: 400;
+}
+
+.md-matrix .md-state-on {
+  color: var(--md-text-primary);
+  font-weight: 500;
+}
+
+.md-matrix .md-state-on .md-icon {
+  color: var(--md-feedback-success-fg);
+}
+
+.md-matrix sup {
+  margin-left: calc(-1 * var(--md-space-1));
+}
+
+.md-footnotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-space-1) var(--md-space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  list-style: none;
 }
 
 /* On phones every row is a card (docs/05); the headings stay available to screen readers. */
@@ -148,7 +214,7 @@
     margin-top: var(--md-space-3);
   }
 
-  .md-table > tbody > tr > td {
+  .md-table > tbody > tr > :is(td, th) {
     padding: 0;
     border: 0;
   }
@@ -157,6 +223,14 @@
     width: 100%;
   }
 
+  .md-matrix > tbody > tr > td:not(:first-child) {
+    display: flex;
+    justify-content: space-between;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .md-matrix > tbody > tr > th,
   .md-table-title {
     font-size: 14px;
     font-weight: 600;
@@ -270,6 +344,36 @@
 .md-form fieldset .invalid-feedback {
   display: flex;
   margin-top: 0;
+}
+
+/* Fields and button side by side; texts below a field do not move the others. */
+.md-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--md-space-3);
+}
+
+.md-form-row > div {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+
+.md-form-row > .btn {
+  /* Level with the inputs: height of the label above them. */
+  margin-top: calc(1.125rem + var(--md-space-1) + 2px);
+}
+
+@media (max-width: 575.98px) {
+  .md-form-row > div {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .md-form-row > .btn {
+    width: 100%;
+    margin-top: 0;
+  }
 }
 
 .md-form-actions {

@@ -11,5 +11,12 @@
     <p class="md-alert-code" th:text="${error.code}" data-testid="error-code"></p>
   </div>
 </div>
+
+<!--/* Confirms a change after the redirect; without a text there is no alert. */-->
+<div th:fragment="success(text, testId)" th:if="${text}" class="alert alert-success md-alert"
+     role="status" th:data-testid="${testId}">
+  <span class="md-icon md-icon-20 md-icon-check-circle" aria-hidden="true"></span>
+  <p th:text="${text}"></p>
+</div>
 </body>
 </html>

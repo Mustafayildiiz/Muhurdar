@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{roles.title}, activeNav='roles', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <h1 class="md-page-title" th:text="#{roles.title}" data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{roles.intro}"></p>
+    </div>
+  </div>
+  <div class="md-stack">
+    <div class="alert alert-warning md-alert" data-testid="alert-self-role">
+      <span class="md-icon md-icon-20 md-icon-alert-triangle" aria-hidden="true"></span>
+      <div>
+        <p class="md-alert-title" th:text="#{roles.self.title}"></p>
+        <p th:text="#{roles.self.text}"></p>
+      </div>
+    </div>
+
+    <div class="md-table-panel">
+      <table class="table md-table md-matrix" data-testid="tbl-role-matrix">
+        <thead>
+          <tr>
+            <th scope="col" th:text="#{roles.column.activity}"></th>
+            <th th:each="column : ${columns}" scope="col">
+              <span class="md-role">
+                <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + column.view.icon}"
+                      aria-hidden="true"></span>
+                <span th:text="#{${column.view.messageKey}}"></span>
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" th:text="#{roles.users}"></th>
+            <td th:each="column : ${columns}">
+              <!--/* On phones the column headings are hidden, so every cell names its role. */-->
+              <span class="d-sm-none" aria-hidden="true" th:text="#{${column.view.messageKey}}"></span>
+              <a th:href="@{/admin/users(role=${column.role})}"
+                 th:text="#{roles.user_count(${column.users})}"
+                 th:data-testid="${'link-role-users-' + column.view.slug}"></a>
+            </td>
+          </tr>
+          <tr th:each="row : ${rows}">
+            <th scope="row" th:text="#{${row.messageKey}}"></th>
+            <td th:each="cell, position : ${row.cells}">
+              <span class="d-sm-none" aria-hidden="true"
+                    th:text="#{${columns[position.index].view.messageKey}}"></span>
+              <span th:if="${cell.allowed}" class="md-state md-state-on">
+                <span class="md-icon md-icon-16 md-icon-check" aria-hidden="true"></span>
+                <span th:text="#{roles.yes}"></span>
+                <sup th:if="${cell.note}" th:text="${cell.note}"></sup>
+              </span>
+              <span th:unless="${cell.allowed}" class="md-state">
+                <span class="md-icon md-icon-16 md-icon-minus" aria-hidden="true"></span>
+                <span th:text="#{roles.no}"></span>
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="md-footnotes" data-testid="role-footnotes">
+      <li th:each="note : ${footnotes}">
+        <sup th:text="${note}"></sup>
+        <span th:text="#{${'roles.note.' + note}}"></span>
+      </li>
+    </ul>
+  </div>
+</th:block>
+</body>
+</html>

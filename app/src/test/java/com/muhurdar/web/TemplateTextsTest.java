@@ -96,12 +96,20 @@ class TemplateTextsTest {
     for (Theme theme : Theme.values()) {
       keys.add("theme." + WebModelAdvice.themeName(theme));
     }
-    keys.addAll(UserAdminController.INVALID_FIELD_MESSAGES.values());
-    keys.addAll(
+    for (FormTexts texts :
         List.of(
-            "users.error.manager_cycle",
-            "users.error.username_taken",
-            "users.error.password_weak"));
+            UserAdminController.TEXTS,
+            SystemAdminController.SYSTEM_TEXTS,
+            SystemAdminController.PERMISSION_TEXTS,
+            SodRuleAdminController.TEXTS)) {
+      keys.addAll(texts.messageKeys());
+    }
+    for (RoleMatrixRow row : RoleMatrixRow.ALL) {
+      keys.add(row.messageKey());
+    }
+    for (int note = 1; note <= RoleMatrixRow.FOOTNOTES; note++) {
+      keys.add("roles.note." + note);
+    }
     for (String page : List.of("403", "404", "429", "500", "other")) {
       keys.add("error_page." + page + ".title");
       keys.add("error_page." + page + ".text");

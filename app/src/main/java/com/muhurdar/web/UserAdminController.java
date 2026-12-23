@@ -1,27 +1,21 @@
 package com.muhurdar.web;
 
-import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
-import com.muhurdar.core.exception.InvalidFieldException;
-import com.muhurdar.core.exception.WebErrorMessageHelper;
 import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.UserCreateRequest;
 import com.muhurdar.dto.UserEditData;
 import com.muhurdar.dto.UserRef;
 import com.muhurdar.dto.UserResponse;
+import com.muhurdar.dto.UserRolesRequest;
+import com.muhurdar.dto.UserUpdateRequest;
 import com.muhurdar.model.Role;
 import com.muhurdar.service.UserAdminService;
+import com.muhurdar.web.FormTexts.FieldText;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validator;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -44,34 +38,36 @@ public class UserAdminController {
   private static final String LIST_VIEW = "admin/users";
   private static final String FORM_VIEW = "admin/user-form";
   private static final String FORM = "form";
-  private static final String FIELD_ERRORS = "fieldErrors";
   private static final String REDIRECT = "redirect:";
 
   private static final List<RoleOption> ROLE_OPTIONS =
       Arrays.stream(Role.values()).map(role -> new RoleOption(role, RoleView.of(role))).toList();
 
-  /** Message below a field for each field of the request that can be invalid. */
-  static final Map<String, String> INVALID_FIELD_MESSAGES =
-      Map.of(
-          "fullName", "users.error.full_name",
-          "username", "users.error.username",
-          "password", "users.error.password",
-          "managerId", "users.error.manager",
-          "roles", "users.error.roles",
-          "locale", "users.error.locale");
+  static final FormTexts TEXTS =
+      new FormTexts(
+          Map.of(
+              "fullName", "users.error.full_name",
+              "username", "users.error.username",
+              "password", "users.error.password",
+              "managerId", "users.error.manager",
+              "roles", "users.error.roles",
+              "locale", "users.error.locale"),
+          Map.of(
+              ErrorCode.MANAGER_CYCLE, new FieldText("managerId", "users.error.manager_cycle"),
+              ErrorCode.USERNAME_TAKEN, new FieldText("username", "users.error.username_taken"),
+              ErrorCode.WEAK_PASSWORD, new FieldText("password", "users.error.password_weak"),
+              ErrorCode.ADMIN_SELF_APPROVER_ROLE,
+                  new FieldText("roles", "users.error.self_approver")));
 
   /** A role to pick from, with its value and how it is shown. */
   public record RoleOption(Role value, RoleView view) {}
 
   private final UserAdminService userAdminService;
-  private final WebErrorMessageHelper messageHelper;
-  private final Validator validator;
+  private final FormHandler formHandler;
 
-  public UserAdminController(
-      UserAdminService userAdminService, WebErrorMessageHelper messageHelper, Validator validator) {
+  public UserAdminController(UserAdminService userAdminService, FormHandler formHandler) {
     this.userAdminService = userAdminService;
-    this.messageHelper = messageHelper;
-    this.validator = validator;
+    this.formHandler = formHandler;
   }
 
   @GetMapping
@@ -108,15 +104,13 @@ public class UserAdminController {
       Model model,
       HttpServletResponse response,
       RedirectAttributes redirect) {
+    UserCreateRequest request = form.toCreateRequest();
     boolean active = !Boolean.FALSE.equals(form.active());
-    return save(
-        form,
-        form.toCreateRequest(),
-        request -> userAdminService.create(request, active),
-        () -> newUserForm(model, form),
-        model,
-        response,
-        redirect);
+    return formHandler
+        .submit(
+            () -> userAdminService.create(request, active), TEXTS, model, response, form, request)
+        .map(user -> saved(user, redirect))
+        .orElseGet(() -> newUserForm(model, form));
   }
 
   @GetMapping("/{id}")
@@ -132,80 +126,29 @@ public class UserAdminController {
       Model model,
       HttpServletResponse response,
       RedirectAttributes redirect) {
-    return save(
-        form,
-        form.toUpdateRequest(),
-        request -> userAdminService.update(id, request),
-        () -> {
-          UserEditData data = userAdminService.editData(id);
-          boolean demo = data.user().isDemo();
-          return editForm(model, data, demo ? UserForm.of(data) : form.withUnsentValuesOf(data));
-        },
-        model,
-        response,
-        redirect);
+    UserUpdateRequest request = form.toUpdateRequest();
+    return formHandler
+        .submit(
+            () -> userAdminService.update(id, request, form.roles()),
+            TEXTS,
+            model,
+            response,
+            form,
+            request,
+            new UserRolesRequest(form.roles()))
+        .map(user -> saved(user, redirect))
+        .orElseGet(
+            () -> {
+              UserEditData data = userAdminService.editData(id);
+              boolean demo = data.user().isDemo();
+              return editForm(
+                  model, data, demo ? UserForm.of(data) : form.withUnsentValuesOf(data));
+            });
   }
 
-  /** Saves the input, or shows the form again with the error and what the user typed. */
-  private <T> String save(
-      UserForm form,
-      T request,
-      Function<T, UserResponse> action,
-      Supplier<String> formAgain,
-      Model model,
-      HttpServletResponse response,
-      RedirectAttributes redirect) {
-    Map<String, String> fieldErrors = new HashMap<>();
-    ErrorCode errorCode;
-    List<String> invalidFields =
-        Stream.concat(validator.validate(form).stream(), validator.validate(request).stream())
-            .map(UserAdminController::fieldOf)
-            .toList();
-    if (invalidFields.isEmpty()) {
-      try {
-        redirect.addFlashAttribute("savedName", action.apply(request).fullName());
-        return REDIRECT + LIST_PATH;
-      } catch (BusinessException exception) {
-        errorCode = exception.getErrorCode();
-        addFieldError(fieldErrors, exception);
-      }
-    } else {
-      errorCode = ErrorCode.VALIDATION_FAILED;
-      invalidFields.forEach(field -> addInvalidField(fieldErrors, field));
-    }
-    model.addAttribute(FIELD_ERRORS, fieldErrors);
-    model.addAttribute(
-        "apiError",
-        new ApiErrorView(
-            messageHelper.resolve(errorCode, LocaleContextHolder.getLocale()), errorCode.name()));
-    response.setStatus(errorCode.getHttpStatus().value());
-    return formAgain.get();
-  }
-
-  /** Marks the field an error belongs to; errors that do not concern the form are passed on. */
-  private static void addFieldError(Map<String, String> fieldErrors, BusinessException exception) {
-    switch (exception.getErrorCode()) {
-      case MANAGER_CYCLE -> fieldErrors.put("managerId", "users.error.manager_cycle");
-      case USERNAME_TAKEN -> fieldErrors.put("username", "users.error.username_taken");
-      case WEAK_PASSWORD -> fieldErrors.put("password", "users.error.password_weak");
-      case DEMO_ACCOUNT_LOCKED -> {
-        // The form explains it in the notice about the locked account.
-      }
-      case VALIDATION_FAILED -> {
-        if (exception instanceof InvalidFieldException invalid) {
-          addInvalidField(fieldErrors, invalid.getFieldError().field());
-        }
-      }
-      default -> throw exception;
-    }
-  }
-
-  private static void addInvalidField(Map<String, String> fieldErrors, String field) {
-    fieldErrors.put(field, INVALID_FIELD_MESSAGES.get(field));
-  }
-
-  private static String fieldOf(ConstraintViolation<?> violation) {
-    return violation.getPropertyPath().iterator().next().getName();
+  private static String saved(UserResponse user, RedirectAttributes redirect) {
+    redirect.addFlashAttribute("savedName", user.fullName());
+    return REDIRECT + LIST_PATH;
   }
 
   private String newUserForm(Model model, UserForm form) {
@@ -220,9 +163,6 @@ public class UserAdminController {
   private static String form(Model model, UserForm form, List<UserRef> managers) {
     model.addAttribute(FORM, form.withManagerFrom(managers));
     model.addAttribute("managers", managers);
-    if (!model.containsAttribute(FIELD_ERRORS)) {
-      model.addAttribute(FIELD_ERRORS, Map.of());
-    }
     model.addAttribute("roleOptions", ROLE_OPTIONS);
     return FORM_VIEW;
   }
