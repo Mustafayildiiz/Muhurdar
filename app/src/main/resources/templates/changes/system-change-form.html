@@ -21,10 +21,13 @@
     </div>
   </div>
 
+  <th:block th:if="${notSubmitted}">
+    <div th:replace="~{fragments/alerts :: submit-error(${apiError}, ${fieldErrors})}"></div>
+  </th:block>
   <div class="md-columns">
     <form method="post" class="md-stack" data-change-form
           th:action="${change} ? @{/changes/{id}/edit(id=${change.id})} : @{/changes/new}">
-      <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+      <div th:replace="~{fragments/alerts :: api-error(${notSubmitted} ? null : ${apiError})}"></div>
       <input th:if="${form.version != null}" type="hidden" name="version" th:value="${form.version}">
 
       <div class="md-panel md-form">
@@ -102,9 +105,11 @@
           <p id="change-backout-hint" class="form-text" th:text="#{changes.form.backout_hint}"></p>
         </div>
 
-        <fieldset th:with="error=${fieldErrors['checklist']}" aria-describedby="change-checklist-hint">
+        <fieldset th:with="error=${fieldErrors['checklist']}"
+                  th:aria-describedby="${error} ? 'change-checklist-error change-checklist-hint'
+                      : 'change-checklist-hint'">
           <legend class="form-label" th:text="#{changes.checklist}"></legend>
-          <div class="md-check-box">
+          <div class="md-check-box" th:classappend="${error} ? 'is-invalid'">
             <!--/* A ticked item belongs to the record; the others are only suggestions. */-->
             <div class="md-check-items" data-testid="checkbox-list-checklist" data-checklist>
               <div th:each="item, row : ${form.checklist}" class="form-check">
@@ -180,6 +185,11 @@
            th:text="#{common.cancel}" data-testid="btn-cancel-form"></a>
         <button type="submit" class="btn btn-outline" th:text="#{changes.form.save}"
                 data-testid="btn-save-draft"></button>
+        <button type="submit" name="andSubmit" value="true" class="btn btn-primary"
+                data-testid="btn-submit">
+          <span class="md-icon md-icon-arrow-right" aria-hidden="true"></span>
+          <span th:text="#{changes.submit}"></span>
+        </button>
       </div>
     </form>
     <aside class="md-panel md-panel-list" aria-labelledby="chain-title">

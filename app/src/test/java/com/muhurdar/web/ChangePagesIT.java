@@ -3,6 +3,7 @@ package com.muhurdar.web;
 import static com.muhurdar.support.HtmlPage.countOf;
 import static com.muhurdar.support.HtmlPage.has;
 import static com.muhurdar.support.HtmlPage.isSelected;
+import static com.muhurdar.support.HtmlPage.item;
 import static com.muhurdar.support.HtmlPage.location;
 import static com.muhurdar.support.HtmlPage.row;
 import static com.muhurdar.support.HtmlPage.tag;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -197,7 +199,7 @@ class ChangePagesIT {
         () -> assertTrue(page.contains(">1. Yedek\n2. Yükselt<")),
         () -> assertTrue(page.contains(">Yedek alındı<")),
         () -> assertTrue(page.contains(">Henüz girilmedi<"), "the missing backout plan"),
-        () -> assertTrue(has(page, "empty-timeline")),
+        () -> assertTrue(has(page, "timeline-preview")),
         () -> assertTrue(has(page, "btn-edit")),
         () -> assertFalse(page.contains("??"), "missing message"));
     assertFalse(has(page(CHANGES + "/" + id), "toast-success"), "shown once");
@@ -354,6 +356,157 @@ class ChangePagesIT {
   }
 
   @Test
+  void draftShowsItsChainAndIsSubmitted() throws Exception {
+    Long id = fixture.completeSystemChange("emp1", ERP, "HIGH");
+    String url = CHANGES + "/" + id;
+    String draft = page(url);
+    assertAll(
+        () -> assertTrue(has(draft, "timeline-preview")),
+        () -> assertEquals(3, countOf(draft, "approval-step-")),
+        () -> assertTrue(item(draft, "approval-step-1").contains(">Burak Demir<")),
+        () -> assertTrue(item(draft, "approval-step-1").contains(">Onaya gönderilince açılır<")),
+        () -> assertTrue(item(draft, "approval-step-3").contains(">Güvenlik<")),
+        () -> assertFalse(draft.contains("md-step-current")),
+        () -> assertFalse(draft.contains("??"), "missing message"));
+
+    HttpResponse<String> response = post(url + "/submit", "version=" + version(draft));
+
+    assertEquals(302, response.statusCode(), response.body());
+    assertTrue(location(response).endsWith(url));
+    String pending = page(url);
+    assertAll(
+        () -> assertTrue(pending.contains("CHG-" + id + " yöneticinizin onayına gitti.")),
+        () -> assertTrue(has(pending, "alert-pending-locked")),
+        () -> assertFalse(has(pending, "timeline-preview")),
+        () -> assertEquals(1, pending.split("md-step-current", -1).length - 1),
+        () -> assertTrue(tag(pending, "approval-step-1").contains("aria-current=\"step\"")),
+        () -> assertTrue(item(pending, "approval-step-2").contains(">Sırada bekliyor<")),
+        () -> assertFalse(has(pending, "btn-submit")),
+        () -> assertFalse(has(pending, "btn-edit")),
+        () -> assertFalse(pending.contains("??"), "missing message"));
+
+    signIn("mgr1");
+    assertFalse(has(page(url), "alert-pending-locked"));
+  }
+
+  @Test
+  @Tag("R5")
+  void incompleteDraftTellsEverythingThatIsMissing() throws Exception {
+    Long id = fixture.systemChange("emp1", ERP);
+    String url = CHANGES + "/" + id;
+
+    HttpResponse<String> response = post(url + "/submit", "version=0");
+
+    String page = response.body();
+    assertAll(
+        () -> assertEquals(422, response.statusCode()),
+        () -> assertTrue(has(page, "alert-submit-error")),
+        () -> assertTrue(page.contains(">Uygulama adımları olmadan onaya gönderilemez.<")),
+        () -> assertTrue(page.contains(">Backout planı olmadan onaya gönderilemez.<")),
+        () -> assertTrue(page.contains(">Kontrol listesi en az bir madde içermelidir.<")),
+        () -> assertTrue(page.contains(">BACKOUT_PLAN_REQUIRED<")),
+        () -> assertTrue(has(page, "btn-submit")),
+        () -> assertTrue(page.contains("badge-status-draft")));
+    // The page keeps this address, so reloading it must lead somewhere.
+    assertTrue(location(client.get(url + "/submit")).endsWith(url));
+  }
+
+  @Test
+  void formSavesAndSubmitsInOneStep() throws Exception {
+    String complete =
+        form("Bakım", ERP, "HIGH") + "&steps=A&backoutPlan=B&checklist=C&andSubmit=true";
+
+    assertEquals(302, post(NEW, complete).statusCode());
+
+    String url = CHANGES + "/" + onlyRecord();
+    assertTrue(page(url).contains("badge-status-pending"));
+    assertEquals(
+        List.of("CHANGE_CREATED", "CHANGE_SUBMITTED"),
+        jdbcTemplate.queryForList(
+            "SELECT action FROM audit_logs WHERE entity_type = 'CHANGE' ORDER BY id",
+            String.class));
+  }
+
+  @Test
+  @Tag("R5")
+  void newRecordThatCannotBeSubmittedLeavesNoDraft() throws Exception {
+    HttpResponse<String> response =
+        post(NEW, form("Bakım", ERP, "HIGH") + "&steps=A&andSubmit=true");
+
+    String page = response.body();
+    assertAll(
+        () -> assertEquals(422, response.statusCode()),
+        () -> assertTrue(has(page, "alert-submit-error")),
+        () -> assertFalse(has(page, "alert-api-error")),
+        () -> assertFalse(has(page, "error-change-steps")),
+        () -> assertTrue(has(page, "error-change-backout")),
+        () -> assertTrue(has(page, "error-change-checklist")),
+        () -> assertTrue(tag(page, "input-title").contains("value=\"Bakım\"")),
+        () -> assertFalse(page.contains("??"), "missing message"));
+    assertEquals(0, count("changes"));
+  }
+
+  @Test
+  void editThatCannotBeSubmittedIsNotSaved() throws Exception {
+    Long id = fixture.systemChange("emp1", ERP);
+    String edit = CHANGES + "/" + id + "/edit";
+    String changed = form("Yeni başlık", ERP, "HIGH") + "&andSubmit=true&version=0";
+
+    assertEquals(422, post(edit, changed + "&steps=A").statusCode());
+    assertFalse(page(CHANGES + "/" + id).contains(">Yeni başlık<"));
+
+    HttpResponse<String> submitted = post(edit, changed + "&steps=A&backoutPlan=B&checklist=C");
+    assertEquals(302, submitted.statusCode(), submitted.body());
+    String page = page(CHANGES + "/" + id);
+    assertTrue(page.contains(">Yeni başlık<"));
+    assertTrue(page.contains("badge-status-pending"));
+  }
+
+  @Test
+  void draftWithoutASuitableApproverSaysSo() throws Exception {
+    Long id = fixture.completeSystemChange("dir1", ERP, "HIGH");
+    signIn("dir1");
+
+    String page = page(CHANGES + "/" + id);
+    assertTrue(has(page, "empty-timeline"));
+    assertTrue(page.contains(">Onay zinciri için uygun onaylayıcı bulunamadı.<"));
+
+    HttpResponse<String> response = post(CHANGES + "/" + id + "/submit", "version=0");
+    assertEquals(422, response.statusCode());
+    assertTrue(has(response.body(), "alert-submit-error"));
+    assertTrue(response.body().contains(">APPROVER_NOT_FOUND<"));
+  }
+
+  @Test
+  void decidedStepsAreShownWithTheirTime() throws Exception {
+    Long id = fixture.systemChange("emp1", ERP, "Bakım", "PENDING_APPROVAL", "HIGH", DAY);
+    fixture.approvalStep(id, 1, "MANAGER", "mgr1");
+    fixture.approvalStep(id, 2, "SYSTEM_OWNER", "owner1");
+    fixture.approvalStep(id, 3, "SECURITY", "sec1");
+    decide(id, 1, "APPROVED");
+
+    String pending = page(CHANGES + "/" + id);
+    assertAll(
+        () -> assertTrue(item(pending, "approval-step-1").contains(">Onayladı<")),
+        () -> assertTrue(item(pending, "approval-step-1").contains(">13.12.2026 10:12<")),
+        () ->
+            assertTrue(
+                item(pending, "approval-step-2").contains(">13.12.2026 10:12 tarihinden beri<")),
+        () -> assertTrue(item(pending, "approval-step-3").contains("md-step-waiting")));
+
+    decide(id, 2, "REJECTED");
+    decide(id, 3, "VOID");
+    String decided = page(CHANGES + "/" + id);
+    assertAll(
+        () -> assertTrue(item(decided, "approval-step-2").contains(">Reddetti<")),
+        () ->
+            assertTrue(
+                item(decided, "approval-step-3")
+                    .contains(">13.12.2026 10:12 tarihinde geçersizleşti<")),
+        () -> assertFalse(decided.contains("??"), "missing message"));
+  }
+
+  @Test
   void auditorReadsARecordWithoutAccessToTheList() throws Exception {
     Long id = fixture.systemChange("emp1", ERP);
 
@@ -394,6 +547,15 @@ class ChangePagesIT {
     }
     assertTrue(page(CHANGES).contains(">Dec 10, 2026 12:00 PM<"), page(CHANGES));
     assertTrue(page(CHANGES).contains(">1–1 of 1 records<"));
+  }
+
+  private void decide(Long id, int step, String decision) {
+    jdbcTemplate.update(
+        "UPDATE approval_steps SET decision = ?, decided_at = '2026-12-13T10:12+03:00'"
+            + " WHERE change_id = ? AND step_order = ?",
+        decision,
+        id,
+        step);
   }
 
   private void signIn(String username) throws Exception {
