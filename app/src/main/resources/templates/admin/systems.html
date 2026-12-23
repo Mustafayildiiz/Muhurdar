@@ -14,7 +14,7 @@
     </a>
   </div>
   <div class="md-stack">
-    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${apiError})}"></div>
     <div th:replace="~{fragments/alerts :: success(
         ${savedSystem} ? #{systems.saved(${savedSystem})}, 'alert-system-saved')}"></div>
 

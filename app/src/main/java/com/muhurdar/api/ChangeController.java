@@ -3,12 +3,14 @@ package com.muhurdar.api;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.ChangeFilter;
 import com.muhurdar.dto.ChangeSummary;
+import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.dto.VersionRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.RiskLevel;
+import com.muhurdar.service.ChangeDecisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
 import jakarta.validation.Valid;
@@ -26,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Record REST endpoints: list, detail, the draft of a system change and its submission. */
+/** Record REST endpoints: list, detail, the draft of a system change and its approval. */
 @RestController
 @RequestMapping(ChangeController.PATH)
 public class ChangeController {
@@ -35,10 +37,15 @@ public class ChangeController {
 
   private final ChangeService changeService;
   private final ChangeSubmissionService submissionService;
+  private final ChangeDecisionService decisionService;
 
-  public ChangeController(ChangeService changeService, ChangeSubmissionService submissionService) {
+  public ChangeController(
+      ChangeService changeService,
+      ChangeSubmissionService submissionService,
+      ChangeDecisionService decisionService) {
     this.changeService = changeService;
     this.submissionService = submissionService;
+    this.decisionService = decisionService;
   }
 
   @GetMapping
@@ -74,5 +81,15 @@ public class ChangeController {
   @PostMapping("/{id}/submit")
   public ChangeDetail submit(@PathVariable Long id, @Valid @RequestBody VersionRequest body) {
     return submissionService.submit(id, body.version());
+  }
+
+  @PostMapping("/{id}/approve")
+  public ChangeDetail approve(@PathVariable Long id, @Valid @RequestBody DecisionRequest body) {
+    return decisionService.approve(id, body);
+  }
+
+  @PostMapping("/{id}/reject")
+  public ChangeDetail reject(@PathVariable Long id, @Valid @RequestBody DecisionRequest body) {
+    return decisionService.reject(id, body);
   }
 }

@@ -1,7 +1,9 @@
 package com.muhurdar.web;
 
 import com.muhurdar.dto.ApprovalStepResponse;
+import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.UserRef;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.Decision;
 import java.time.OffsetDateTime;
@@ -14,9 +16,18 @@ import java.util.Locale;
  *
  * @param time when the step was decided or voided, or since when it has been waiting for its
  *     decision; null when that is unknown
+ * @param delegate who decided in place of the approver; null when nobody did
+ * @param yours whether the step waits for the user who looks at it, as the approver or a delegate
  */
 public record TimelineStep(
-    int order, RoleView role, String approver, State state, OffsetDateTime time) {
+    int order,
+    RoleView role,
+    UserRef approver,
+    State state,
+    OffsetDateTime time,
+    String delegate,
+    String comment,
+    boolean yours) {
 
   /** How a step is shown: icon, colours and text (Figma, approval-step). */
   public enum State {
@@ -59,10 +70,11 @@ public record TimelineStep(
         continue;
       }
       if (step.decision() == Decision.PENDING && !turnTaken) {
-        steps.add(of(step, State.CURRENT, previousDecision));
+        boolean yours = change.allowedActions().contains(ChangeAction.APPROVE);
+        steps.add(of(step, State.CURRENT, previousDecision, yours));
         turnTaken = true;
       } else {
-        steps.add(of(step, stateOf(step.decision()), step.decidedAt()));
+        steps.add(of(step, stateOf(step.decision()), step.decidedAt(), false));
       }
       previousDecision = step.decidedAt();
     }
@@ -71,16 +83,20 @@ public record TimelineStep(
 
   /** The steps a draft would get; none of them has started. */
   static List<TimelineStep> preview(List<ApprovalStepResponse> steps) {
-    return steps.stream().map(step -> of(step, State.WAITING, null)).toList();
+    return steps.stream().map(step -> of(step, State.WAITING, null, false)).toList();
   }
 
-  private static TimelineStep of(ApprovalStepResponse step, State state, OffsetDateTime time) {
+  private static TimelineStep of(
+      ApprovalStepResponse step, State state, OffsetDateTime time, boolean yours) {
     return new TimelineStep(
         step.stepOrder(),
         RoleView.of(step.requiredRole()),
-        step.approver().fullName(),
+        step.approver(),
         state,
-        time);
+        time,
+        step.actedAsDelegate() ? step.actedBy().fullName() : null,
+        step.comment(),
+        yours);
   }
 
   private static State stateOf(Decision decision) {

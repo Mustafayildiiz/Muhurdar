@@ -1,18 +1,22 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout/app :: page(title=${change.displayNo}, activeNav='changes', content=~{::content})}">
+      th:replace="~{layout/app :: page(title=${change.displayNo}, activeNav=${decision != null ? 'approvals' : 'changes'}, content=~{::content})}">
 <body>
 <th:block th:fragment="content">
   <div th:replace="~{fragments/alerts :: toast(#{changes.saved.title},
       ${savedChange} ? #{changes.saved.text(${savedChange})})}"></div>
   <div th:replace="~{fragments/alerts :: toast(#{changes.submitted.title},
       ${submittedChange} ? #{changes.submitted.text(${submittedChange})})}"></div>
+  <th:block th:replace="~{fragments/decision :: toasts}"></th:block>
 
   <div class="md-page-header md-record-header">
     <div>
       <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
         <ol>
-          <li th:if="${shell.canListRecords()}">
+          <li th:if="${decision}">
+            <a th:href="@{/approvals}" th:text="#{approvals.title}" data-testid="link-approvals"></a>
+          </li>
+          <li th:if="${decision == null and shell.canListRecords()}">
             <a th:href="@{/changes}" th:text="#{changes.title}" data-testid="link-changes"></a>
           </li>
           <li aria-current="page" th:text="${change.displayNo}"></li>
@@ -49,13 +53,29 @@
         <span th:text="#{common.edit}"></span>
       </a>
     </div>
+    <div th:if="${decision}" class="md-page-actions">
+      <th:block th:replace="~{fragments/decision :: buttons(${decision}, '', true)}"></th:block>
+    </div>
   </div>
 
   <!--/* A second click finds the record already submitted: then the title must not deny that. */-->
-  <th:block th:if="${apiError}">
+  <th:block th:if="${apiError} and ${notSubmitted}">
     <div th:replace="~{fragments/alerts :: submit-error(
         ${draft} ? #{alert.not_submitted} : #{alert.not_done}, ${apiError}, ${fieldErrors})}"></div>
   </th:block>
+  <!--/* The dialog of a refused rejection shows its error itself. */-->
+  <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done},
+      ${notSubmitted} or ${rejection} ? null : ${apiError})}"></div>
+  <div th:if="${rejectedStep}" class="alert alert-danger md-alert" data-testid="alert-rejected">
+    <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
+    <div>
+      <p class="md-alert-title" th:text="#{changes.rejected.title(${change.revision})}"></p>
+      <p class="md-multiline"
+         th:with="time=${#temporals.format(rejectedStep.decidedAt, #messages.msg('format.date_time'))}"
+         th:text="#{changes.rejected.text(${rejectedStep.comment}, ${rejectedStep.actedBy.fullName}, ${time})}"></p>
+      <p th:if="${canSubmit}" th:text="#{changes.rejected.next}"></p>
+    </div>
+  </div>
   <div th:if="${change.status.name() == 'PENDING_APPROVAL'
            and change.requester.username == shell.username}"
        class="alert alert-info md-alert" data-testid="alert-pending-locked">
@@ -150,6 +170,9 @@
       </th:block>
     </aside>
   </div>
+  <th:block th:if="${decision}">
+    <th:block th:replace="~{fragments/decision :: dialogs('/changes')}"></th:block>
+  </th:block>
 </th:block>
 </body>
 </html>

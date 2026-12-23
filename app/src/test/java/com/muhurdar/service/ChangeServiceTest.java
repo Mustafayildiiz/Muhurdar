@@ -83,7 +83,9 @@ class ChangeServiceTest {
           mock(AccessRequestDetailRepository.class),
           mock(ApprovalStepRepository.class),
           systemRepository,
-          new ChangeActionService(),
+          new ChangeActionService(
+              new DecisionPolicy(
+                  mock(DelegationResolver.class), mock(AccessRequestDetailRepository.class))),
           new ChangeMapperImpl(),
           auditService,
           new MutableClock(NOW));

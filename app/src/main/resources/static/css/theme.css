@@ -1307,8 +1307,21 @@ small,
   --bs-modal-inner-border-radius: calc(var(--md-radius-xl) - 1px);
   --bs-modal-box-shadow: var(--md-shadow-lg);
   --bs-modal-header-border-color: var(--md-border-default);
-  --bs-modal-footer-bg: transparent;
+  --bs-modal-footer-bg: var(--md-bg-body);
   --bs-modal-footer-border-color: var(--md-border-default);
+  --bs-modal-width: 520px;
+  --bs-modal-padding: var(--md-space-5);
+  --bs-modal-header-padding: var(--md-space-4) var(--md-space-5);
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.modal-footer {
+  padding-block: var(--md-space-2);
 }
 
 .modal-backdrop {

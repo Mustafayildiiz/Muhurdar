@@ -2,11 +2,59 @@ package com.muhurdar.repository;
 
 import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Decision;
+import com.muhurdar.model.Role;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ApprovalStepRepository extends JpaRepository<ApprovalStep, Long> {
+
+  /**
+   * Steps whose turn it is and that the user may decide, by the rules of {@code DecisionPolicy}:
+   * own steps and the ones of people the user stands in for, but no records of the user (R1) and no
+   * chains the user has already decided in (R9).
+   */
+  String DECIDABLE =
+      " where s.decision = com.muhurdar.model.Decision.PENDING and s.revision = c.revision"
+          + " and c.status = com.muhurdar.model.ChangeStatus.PENDING_APPROVAL"
+          + " and s.requiredRole in :roles and c.requester.id <> :userId"
+          + " and not exists (select a.changeId from AccessRequestDetail a"
+          + " where a.changeId = c.id and a.targetUser.id = :userId)"
+          + " and not exists (select o.id from ApprovalStep o"
+          + " where o.change = c and o.revision = s.revision and (o.actedBy.id = :userId"
+          + " or o.decision = com.muhurdar.model.Decision.PENDING and o.stepOrder < s.stepOrder))"
+          + " and (s.approver.id = :userId or exists (select d.id from Delegation d"
+          + " where d.fromUser = s.approver and d.toUser.id = :userId and d.role = s.requiredRole"
+          + " and d.startsAt <= :now and d.endsAt > :now))";
+
+  /** The longest waiting step first: a pending record changes only when a step is decided. */
+  @Query(
+      value =
+          "select s from ApprovalStep s join fetch s.change c join fetch c.requester"
+              + " join fetch s.approver"
+              + DECIDABLE
+              + " order by c.updatedAt, c.id",
+      countQuery = "select count(s) from ApprovalStep s join s.change c" + DECIDABLE)
+  Page<ApprovalStep> findDecidable(
+      @Param("userId") Long userId,
+      @Param("roles") Collection<Role> roles,
+      @Param("now") Instant now,
+      Pageable pageable);
+
+  @Query("select count(s) from ApprovalStep s join s.change c" + DECIDABLE)
+  long countDecidable(
+      @Param("userId") Long userId,
+      @Param("roles") Collection<Role> roles,
+      @Param("now") Instant now);
+
+  List<ApprovalStep> findByChangeIdInAndDecisionOrderByStepOrderAsc(
+      Collection<Long> changeIds, Decision decision);
 
   List<ApprovalStep> findByChangeIdAndRevisionOrderByStepOrderAsc(Long changeId, int revision);
 

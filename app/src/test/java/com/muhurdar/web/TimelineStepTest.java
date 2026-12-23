@@ -1,11 +1,14 @@
 package com.muhurdar.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.muhurdar.dto.ApprovalStepResponse;
+import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.UserRef;
 import com.muhurdar.model.ChangeStatus;
@@ -57,6 +60,44 @@ class TimelineStepTest {
     when(change.revision()).thenReturn(2);
 
     assertEquals(List.of(State.CURRENT), states(TimelineStep.of(change)));
+  }
+
+  @Test
+  void onlyWhoMayDecideReadsThatTheStepIsTheirs() {
+    ChangeDetail change =
+        change(
+            ChangeStatus.PENDING_APPROVAL,
+            step(1, 1, Decision.PENDING),
+            step(1, 2, Decision.PENDING));
+    assertFalse(TimelineStep.of(change).getFirst().yours());
+
+    when(change.allowedActions()).thenReturn(List.of(ChangeAction.APPROVE, ChangeAction.REJECT));
+    List<TimelineStep> steps = TimelineStep.of(change);
+    assertTrue(steps.getFirst().yours());
+    assertFalse(steps.getLast().yours());
+  }
+
+  @Test
+  void delegateIsNamedBesideTheApprover() {
+    ApprovalStepResponse decided =
+        new ApprovalStepResponse(
+            null,
+            1,
+            1,
+            Role.MANAGER,
+            new UserRef(2L, "mgr1", "Burak Demir"),
+            new UserRef(3L, "mgr2", "Elif Kaya"),
+            true,
+            Decision.APPROVED,
+            "Uygun",
+            DECIDED,
+            false);
+
+    TimelineStep step = TimelineStep.of(change(ChangeStatus.APPROVED, decided)).getFirst();
+
+    assertEquals("mgr1", step.approver().username());
+    assertEquals("Elif Kaya", step.delegate());
+    assertEquals("Uygun", step.comment());
   }
 
   @Test

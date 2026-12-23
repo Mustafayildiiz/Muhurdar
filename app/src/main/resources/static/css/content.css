@@ -446,7 +446,8 @@
   }
 }
 
-.md-alert + .md-columns {
+.md-alert + .md-columns,
+.md-page-header ~ .md-alert + .md-alert {
   margin-top: var(--md-space-4);
 }
 
@@ -831,6 +832,59 @@
   color: var(--md-text-secondary);
   font-size: 12px;
   line-height: 18px;
+}
+
+.md-step-body .md-step-comment {
+  padding: var(--md-space-2) var(--md-space-3);
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-bg-muted);
+}
+
+/* ---- Approval inbox ---- */
+
+/* The title takes the room that the other columns leave. */
+.md-approvals > thead > tr > th:nth-child(2) {
+  width: 100%;
+}
+
+/* Wide enough for every level, so the columns of the two tables line up. */
+.md-approvals > thead > tr > th:nth-child(3) {
+  min-width: 120px;
+}
+
+.md-approvals > tbody > tr > td:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+
+.md-row-actions {
+  display: flex;
+  gap: var(--md-space-2);
+}
+
+.md-modal-text {
+  overflow-wrap: anywhere;
+}
+
+.modal-body > .form-text {
+  margin-bottom: 0;
+}
+
+/* Cards: number and risk side by side, then the title and the buttons over the full width. */
+@media (max-width: 575.98px) {
+  .md-approvals > tbody > tr {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .md-approvals > tbody > tr > td:nth-child(2) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .md-approvals > tbody > tr > td:last-child {
+    flex: 1 0 100%;
+    order: 2;
+  }
 }
 
 .md-check-box.is-invalid {

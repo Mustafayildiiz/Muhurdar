@@ -1,13 +1,16 @@
 package com.muhurdar.web;
 
 import com.muhurdar.core.exception.ErrorCode;
+import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.ChangeSummary;
+import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.Decision;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
 import com.muhurdar.service.TargetSystemService;
@@ -94,16 +97,19 @@ public class ChangePageController {
   private final ChangeService changeService;
   private final ChangeSubmissionService submissionService;
   private final TargetSystemService targetSystemService;
+  private final DecisionHandler decisionHandler;
   private final FormHandler formHandler;
 
   public ChangePageController(
       ChangeService changeService,
       ChangeSubmissionService submissionService,
       TargetSystemService targetSystemService,
+      DecisionHandler decisionHandler,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
     this.targetSystemService = targetSystemService;
+    this.decisionHandler = decisionHandler;
     this.formHandler = formHandler;
   }
 
@@ -131,9 +137,9 @@ public class ChangePageController {
     return detailView(model, id);
   }
 
-  /** Reached by reloading or changing the language after a rejected submission. */
-  @GetMapping("/{id}/submit")
-  public String submitted(@PathVariable Long id) {
+  /** Reached by reloading or changing the language after a refused action. */
+  @GetMapping({"/{id}/submit", "/{id}/approve", "/{id}/reject"})
+  public String acted(@PathVariable Long id) {
     return REDIRECT + PATH + "/" + id;
   }
 
@@ -147,6 +153,38 @@ public class ChangePageController {
     return formHandler
         .submit(() -> submissionService.submit(id, version), TEXTS, model, response)
         .map(change -> done(change, true, redirect))
+        .orElseGet(
+            () -> {
+              model.addAttribute(NOT_SUBMITTED, true);
+              return detailView(model, id);
+            });
+  }
+
+  @PostMapping("/{id}/approve")
+  public String approve(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      @RequestParam(required = false) String comment,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    return decisionHandler
+        .approve(id, new DecisionRequest(version, comment), model, response, redirect)
+        .map(change -> REDIRECT + PATH + "/" + id)
+        .orElseGet(() -> detailView(model, id));
+  }
+
+  @PostMapping("/{id}/reject")
+  public String reject(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      @RequestParam(required = false) String comment,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    return decisionHandler
+        .reject(id, new DecisionRequest(version, comment), model, response, redirect)
+        .map(change -> REDIRECT + PATH + "/" + id)
         .orElseGet(() -> detailView(model, id));
   }
 
@@ -244,10 +282,21 @@ public class ChangePageController {
     model.addAttribute("draft", draft);
     model.addAttribute("canEdit", change.allowedActions().contains(ChangeAction.EDIT));
     model.addAttribute("canSubmit", change.allowedActions().contains(ChangeAction.SUBMIT));
+    model.addAttribute("decision", DecisionTarget.of(change));
+    model.addAttribute("rejectedStep", draft ? rejectedStepBefore(change) : null);
     model.addAttribute(
         "steps",
         draft ? TimelineStep.preview(submissionService.previewChain(id)) : TimelineStep.of(change));
     return "changes/detail";
+  }
+
+  /** The rejection that made this draft; null when the record was not rejected. */
+  private static ApprovalStepResponse rejectedStepBefore(ChangeDetail change) {
+    return change.approvalSteps().stream()
+        .filter(step -> step.revision() == change.revision() - 1)
+        .filter(step -> step.decision() == Decision.REJECTED)
+        .findFirst()
+        .orElse(null);
   }
 
   private String formView(Model model, SystemChangeForm form) {

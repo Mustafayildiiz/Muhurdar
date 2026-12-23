@@ -3,7 +3,9 @@ package com.muhurdar.web;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.security.AuthenticatedUser;
+import com.muhurdar.dto.UserProfileResponse;
 import com.muhurdar.model.Theme;
+import com.muhurdar.service.ChangeDecisionService;
 import com.muhurdar.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,10 +27,13 @@ public class WebModelAdvice {
 
   private final ThemeResolver themeResolver;
   private final UserService userService;
+  private final ChangeDecisionService decisionService;
 
-  public WebModelAdvice(ThemeResolver themeResolver, UserService userService) {
+  public WebModelAdvice(
+      ThemeResolver themeResolver, UserService userService, ChangeDecisionService decisionService) {
     this.themeResolver = themeResolver;
     this.userService = userService;
+    this.decisionService = decisionService;
   }
 
   /** Lower case name of a theme as used by cookies, templates and scripts. */
@@ -44,7 +49,12 @@ public class WebModelAdvice {
   /** The shell of the signed-in user, or null on pages opened anonymously. */
   @ModelAttribute("shell")
   public ShellView shell(@AuthenticationPrincipal AuthenticatedUser user) {
-    return user == null ? null : ShellView.of(userService.currentProfile());
+    if (user == null) {
+      return null;
+    }
+    UserProfileResponse profile = userService.currentProfile();
+    boolean approver = NavigationItem.APPROVALS.isVisibleTo(profile.roles());
+    return ShellView.of(profile, approver ? decisionService.pendingCount() : 0);
   }
 
   /** Pages read the errors of their fields from here; a rejected form replaces it. */

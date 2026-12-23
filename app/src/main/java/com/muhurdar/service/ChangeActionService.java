@@ -1,6 +1,7 @@
 package com.muhurdar.service;
 
 import com.muhurdar.dto.ChangeAction;
+import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Change;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
@@ -13,7 +14,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class ChangeActionService {
 
-  public List<ChangeAction> allowedActions(Change change, User user) {
+  private final DecisionPolicy decisionPolicy;
+
+  public ChangeActionService(DecisionPolicy decisionPolicy) {
+    this.decisionPolicy = decisionPolicy;
+  }
+
+  List<ChangeAction> allowedActions(Change change, List<ApprovalStep> steps, User user) {
     List<ChangeAction> actions = new ArrayList<>();
     if (isRequester(change, user) && change.getStatus() == ChangeStatus.DRAFT) {
       if (change.getType() == ChangeType.SYSTEM_CHANGE) {
@@ -21,6 +28,10 @@ public class ChangeActionService {
       }
       // Also for an incomplete draft: submitting it tells what is missing.
       actions.add(ChangeAction.SUBMIT);
+    }
+    if (decisionPolicy.turnOf(change, steps, user).isAllowed()) {
+      actions.add(ChangeAction.APPROVE);
+      actions.add(ChangeAction.REJECT);
     }
     return List.copyOf(actions);
   }

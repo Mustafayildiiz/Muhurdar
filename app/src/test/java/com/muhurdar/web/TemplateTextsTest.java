@@ -104,7 +104,8 @@ class TemplateTextsTest {
             SystemAdminController.SYSTEM_TEXTS,
             SystemAdminController.PERMISSION_TEXTS,
             SodRuleAdminController.TEXTS,
-            ChangePageController.TEXTS)) {
+            ChangePageController.TEXTS,
+            DecisionHandler.TEXTS)) {
       keys.addAll(texts.messageKeys());
     }
     for (TimelineStep.State state : TimelineStep.State.values()) {

@@ -13,6 +13,7 @@ import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.mapper.ChangeMapper;
 import com.muhurdar.model.AccessRequestDetail;
+import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.AuditAction;
 import com.muhurdar.model.Change;
 import com.muhurdar.model.ChangeStatus;
@@ -204,15 +205,20 @@ public class ChangeService {
 
   /** Locks a record for an action that only its requester may take. */
   Change lockForRequester(Long id, User user) {
-    // Checked before the entity is loaded, so that the locking query below reads the newest row.
-    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
-      throw notFound();
-    }
-    Change change = changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);
+    Change change = lockVisible(id, user);
     if (!actionService.isRequester(change, user)) {
       throw new BusinessException(ErrorCode.ACCESS_DENIED);
     }
     return change;
+  }
+
+  /** Locks a record, or fails with {@code NOT_FOUND} like {@link #requireVisible}. */
+  Change lockVisible(Long id, User user) {
+    // Checked before the entity is loaded, so that the locking query below reads the newest row.
+    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
+      throw notFound();
+    }
+    return changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);
   }
 
   static void requireVersion(Change change, Long version) {
@@ -271,7 +277,7 @@ public class ChangeService {
   }
 
   /** Browsers send line breaks as CR LF, API clients mostly as LF; only LF is stored. */
-  private static String textOf(String input) {
+  static String textOf(String input) {
     return StringUtils.hasText(input) ? input.replace("\r\n", "\n").strip() : null;
   }
 
@@ -282,13 +288,15 @@ public class ChangeService {
         change.getStatus() == ChangeStatus.APPROVED
             && change.getPlannedAt() != null
             && change.getPlannedAt().isBefore(clock.instant());
+    List<ApprovalStep> steps =
+        approvalStepRepository.findByChangeIdOrderByRevisionAscStepOrderAsc(change.getId());
     return mapper.toDetail(
         change,
         systemChange,
         accessRequest,
-        approvalStepRepository.findByChangeIdOrderByRevisionAscStepOrderAsc(change.getId()),
+        steps,
         plannedAtPassed,
-        actionService.allowedActions(change, user),
+        actionService.allowedActions(change, steps, user),
         List.of());
   }
 

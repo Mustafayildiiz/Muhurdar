@@ -10,7 +10,7 @@
     </div>
   </div>
   <div class="md-stack">
-    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${apiError})}"></div>
     <div th:replace="~{fragments/alerts :: success(
         ${savedRule} ? #{sod.saved(${savedRule.permissionA.code}, ${savedRule.permissionB.code})},
         'alert-sod-saved')}"></div>
