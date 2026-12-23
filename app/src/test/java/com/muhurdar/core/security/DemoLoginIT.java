@@ -10,6 +10,7 @@ import com.muhurdar.support.MutableClock;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,29 @@ class DemoLoginIT {
 
     clock.advance(Duration.ofMinutes(1));
     assertEquals(302, client.login("emp1", PASSWORD).statusCode());
+  }
+
+  @Test
+  void loginPageOffersOneAccountPerRoleWithThePassword() throws Exception {
+    String page = client.get("/login").body();
+
+    assertTrue(page.contains("data-demo-password=\"" + PASSWORD + "\""));
+    assertTrue(page.contains("data-testid=\"alert-demo-reset\""));
+    Map<String, String> accounts =
+        Map.of(
+            "employee", "emp1",
+            "manager", "mgr1",
+            "system-owner", "owner1",
+            "security", "sec1",
+            "auditor", "auditor1",
+            "admin", "admin1");
+    for (Map.Entry<String, String> account : accounts.entrySet()) {
+      assertTrue(page.contains("data-testid=\"demo-account-" + account.getKey() + "\""));
+      assertTrue(page.contains("data-demo-username=\"" + account.getValue() + "\""));
+      assertEquals(302, client.login(account.getValue(), PASSWORD).statusCode());
+      String home = client.get("/").body();
+      assertTrue(home.contains("data-testid=\"menu-user\""), account.getValue());
+    }
   }
 
   private long failedLoginEvents() {

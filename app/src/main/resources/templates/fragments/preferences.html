@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Plain POST forms, so both switches also work without JavaScript. */-->
+<form th:fragment="language" class="md-switch md-switch-language" method="post"
+      th:action="@{/preferences/locale}" role="group" th:aria-label="#{language.label}">
+  <button type="submit" name="locale" value="tr" class="md-switch-option" data-testid="btn-lang-tr"
+          th:aria-pressed="${#locale.language == 'tr'}" th:title="#{language.tr}"
+          th:text="#{language.tr.short}"></button>
+  <button type="submit" name="locale" value="en" class="md-switch-option" data-testid="btn-lang-en"
+          th:aria-pressed="${#locale.language == 'en'}" th:title="#{language.en}"
+          th:text="#{language.en.short}"></button>
+</form>
+
+<!--/* Text version: user menu and login page. */-->
+<form th:fragment="theme-text" class="md-switch md-switch-inset" method="post"
+      th:action="@{/preferences/theme}" role="group" th:aria-label="#{theme.label}">
+  <button th:each="option : ${ {'light', 'dark', 'system'} }" type="submit" name="theme"
+          th:value="${option}" class="md-switch-option"
+          th:data-testid="${'radio-theme-' + option}" th:aria-pressed="${theme == option}"
+          th:text="#{${'theme.' + option}}"></button>
+</form>
+
+<!--/* Icon version: top bar. Below 360 px it becomes a drop-down behind one button (docs/05). */-->
+<div th:fragment="theme-icons" class="dropdown md-theme-icons">
+  <button type="button" class="btn-icon md-theme-menu" data-bs-toggle="dropdown"
+          aria-expanded="false" data-testid="btn-theme-menu" th:aria-label="#{theme.label}"
+          th:title="#{theme.label}">
+    <span class="md-icon" aria-hidden="true"
+          th:classappend="${theme == 'light' ? 'md-icon-sun' : (theme == 'dark' ? 'md-icon-moon' : 'md-icon-monitor')}"></span>
+  </button>
+  <form class="dropdown-menu md-switch md-switch-inset" method="post"
+        th:action="@{/preferences/theme}" role="group" th:aria-label="#{theme.label}">
+    <button type="submit" name="theme" value="light" class="md-switch-option md-switch-icon"
+            data-testid="btn-theme-light" th:aria-pressed="${theme == 'light'}"
+            th:aria-label="#{theme.light.long}" th:title="#{theme.light.long}">
+      <span class="md-icon md-icon-sun" aria-hidden="true"></span>
+    </button>
+    <button type="submit" name="theme" value="dark" class="md-switch-option md-switch-icon"
+            data-testid="btn-theme-dark" th:aria-pressed="${theme == 'dark'}"
+            th:aria-label="#{theme.dark.long}" th:title="#{theme.dark.long}">
+      <span class="md-icon md-icon-moon" aria-hidden="true"></span>
+    </button>
+    <button type="submit" name="theme" value="system" class="md-switch-option md-switch-icon"
+            data-testid="btn-theme-system" th:aria-pressed="${theme == 'system'}"
+            th:aria-label="#{theme.system.long}" th:title="#{theme.system.long}">
+      <span class="md-icon md-icon-monitor" aria-hidden="true"></span>
+    </button>
+  </form>
+</div>
+
+</body>
+</html>

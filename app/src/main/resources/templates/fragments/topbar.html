@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="topbar" class="md-topbar" data-testid="topbar">
+  <div class="md-topbar-group">
+    <button type="button" class="btn-icon d-lg-none" data-bs-toggle="offcanvas"
+            data-bs-target="#sidebar" aria-controls="sidebar" th:aria-label="#{nav.open}"
+            data-testid="btn-menu">
+      <span class="md-icon md-icon-22 md-icon-menu" aria-hidden="true"></span>
+    </button>
+    <a th:href="@{/}" class="md-logo-link d-lg-none" th:aria-label="#{app.name}">
+      <span class="md-logo-mark" aria-hidden="true"></span>
+    </a>
+    <!--/* The search itself arrives with the records list. */-->
+    <div class="md-search d-none d-lg-flex">
+      <span class="md-icon md-icon-search" aria-hidden="true"></span>
+      <input type="search" disabled th:placeholder="#{search.placeholder}"
+             th:aria-label="#{search.label}" th:title="#{common.coming_soon}"
+             data-testid="input-global-search">
+    </div>
+  </div>
+  <div class="md-topbar-group md-topbar-tools">
+    <form th:replace="~{fragments/preferences :: language}"></form>
+    <div th:replace="~{fragments/preferences :: theme-icons}"></div>
+    <a th:href="@{/notifications}" class="btn-icon" th:aria-label="#{nav.notifications}"
+       th:title="#{nav.notifications}" data-testid="btn-notifications">
+      <span class="md-icon md-icon-20 md-icon-bell" aria-hidden="true"></span>
+    </a>
+    <div class="dropdown">
+      <button type="button" class="md-user" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+              aria-expanded="false" th:aria-label="#{user_menu.label(${shell.fullName})}"
+              data-testid="menu-user">
+        <span class="md-avatar" aria-hidden="true" th:text="${shell.initials}"></span>
+        <span class="md-user-text">
+          <span class="md-user-name" th:text="${shell.fullName}"></span>
+          <span class="md-user-roles">
+            <th:block th:each="role, row : ${shell.roles}"><th:block
+                th:unless="${row.first}">, </th:block><span th:text="#{${role.messageKey}}"></span></th:block>
+          </span>
+        </span>
+        <span class="md-icon md-icon-chevron-down md-user-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="dropdown-menu dropdown-menu-end md-user-menu" data-testid="dropdown-user">
+        <p class="md-menu-row">
+          <span class="md-icon md-icon-user" aria-hidden="true"></span>
+          <span th:text="#{user_menu.profile(${shell.username})}"></span>
+        </p>
+        <p class="md-menu-row">
+          <span class="md-icon md-icon-globe" aria-hidden="true"></span>
+          <span th:text="#{user_menu.language}"></span>
+        </p>
+        <div class="md-menu-theme">
+          <p th:text="#{theme.label}"></p>
+          <form th:replace="~{fragments/preferences :: theme-text}"></form>
+        </div>
+        <form method="post" th:action="@{/logout}">
+          <button type="submit" class="dropdown-item md-menu-row" data-testid="btn-logout">
+            <span class="md-icon md-icon-log-out" aria-hidden="true"></span>
+            <span th:text="#{user_menu.logout}"></span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</header>
+</body>
+</html>

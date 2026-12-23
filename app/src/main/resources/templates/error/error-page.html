@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
+      th:data-theme-preference="${theme}" th:data-bs-theme="${theme == 'dark' ? 'dark' : 'light'}">
+<head th:replace="~{fragments/head :: head(#{${messagePrefix + '.title'}})}"></head>
+<body class="md-error">
+<span th:replace="~{fragments/logo :: full}"></span>
+<main class="md-error-state" data-testid="error-state">
+  <span class="md-error-icon" aria-hidden="true">
+    <span class="md-icon md-icon-32" th:classappend="${'md-icon-' + icon}"></span>
+  </span>
+  <p class="md-error-code" th:text="${status}" data-testid="error-code"></p>
+  <h1 class="md-page-title" th:text="#{${messagePrefix + '.title'}}"></h1>
+  <p class="md-error-text" th:text="#{${messagePrefix + '.text'}}"></p>
+  <p class="md-error-trace" th:if="${traceId}" th:text="#{error_page.trace(${traceId})}"
+     data-testid="error-trace"></p>
+  <a class="btn btn-primary" th:href="@{/}" th:text="#{error_page.home}"
+     data-testid="btn-go-home"></a>
+</main>
+</body>
+</html>
