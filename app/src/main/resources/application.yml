@@ -12,6 +12,17 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  web:
+    resources:
+      # File names carry a content hash, so browsers may keep them until the content changes.
+      cache:
+        cachecontrol:
+          max-age: 30d
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /css/**,/js/**,/img/**
 
 server:
   servlet:

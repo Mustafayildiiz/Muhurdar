@@ -270,11 +270,12 @@ class PreferenceIT {
   @Test
   void deactivatedUserWithOpenSessionCannotChangeTheProfile() throws Exception {
     client.login("emp1", PASSWORD);
+    String form = "theme=dark&_csrf=" + client.csrfToken();
     User user = user("emp1");
     user.setActive(false);
     userRepository.saveAndFlush(user);
 
-    HttpResponse<String> response = choose(client, "theme", "dark");
+    HttpResponse<String> response = client.postForm("/preferences/theme", form);
     assertEquals(302, response.statusCode());
     assertTrue(
         response

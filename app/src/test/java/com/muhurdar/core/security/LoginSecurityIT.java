@@ -247,7 +247,7 @@ class LoginSecurityIT {
       assertTrue(page.contains("data-testid=\"" + testId + "\""), testId);
     }
     String unknownCode = client.get("/login?error=%3Cscript%3E").body();
-    assertTrue(unknownCode.contains("bilgiler hatalı"));
+    assertTrue(unknownCode.contains("Kullanıcı adı veya parola hatalı."));
     assertFalse(unknownCode.contains("<script>"));
     assertFalse(client.get("/login").body().contains("alert-login-error"));
   }
@@ -257,7 +257,7 @@ class LoginSecurityIT {
     assertRedirect("/login", client.get("/"));
     // "?continue" is how Spring Security marks a return to the page requested before login.
     assertRedirect("/?continue", client.login("emp1", PASSWORD));
-    assertEquals(404, client.get("/").statusCode(), "signed in; the dashboard page follows later");
+    assertEquals(200, client.get("/").statusCode());
 
     assertRedirect("/login", client.postForm("/logout", "_csrf=" + client.csrfToken()));
     assertRedirect("/login", client.get("/"));

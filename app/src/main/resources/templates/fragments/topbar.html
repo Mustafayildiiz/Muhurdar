@@ -3,7 +3,7 @@
 <body>
 <header th:fragment="topbar" class="md-topbar" data-testid="topbar">
   <div class="md-topbar-group">
-    <button type="button" class="btn-icon d-lg-none" data-bs-toggle="offcanvas"
+    <button type="button" class="btn btn-icon d-lg-none" data-bs-toggle="offcanvas"
             data-bs-target="#sidebar" aria-controls="sidebar" th:aria-label="#{nav.open}"
             data-testid="btn-menu">
       <span class="md-icon md-icon-22 md-icon-menu" aria-hidden="true"></span>
@@ -22,7 +22,7 @@
   <div class="md-topbar-group md-topbar-tools">
     <form th:replace="~{fragments/preferences :: language}"></form>
     <div th:replace="~{fragments/preferences :: theme-icons}"></div>
-    <a th:href="@{/notifications}" class="btn-icon" th:aria-label="#{nav.notifications}"
+    <a th:href="@{/notifications}" class="btn btn-icon" th:aria-label="#{nav.notifications}"
        th:title="#{nav.notifications}" data-testid="btn-notifications">
       <span class="md-icon md-icon-20 md-icon-bell" aria-hidden="true"></span>
     </a>
