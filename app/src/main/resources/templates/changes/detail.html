@@ -51,8 +51,10 @@
     </div>
   </div>
 
+  <!--/* A second click finds the record already submitted: then the title must not deny that. */-->
   <th:block th:if="${apiError}">
-    <div th:replace="~{fragments/alerts :: submit-error(${apiError}, ${fieldErrors})}"></div>
+    <div th:replace="~{fragments/alerts :: submit-error(
+        ${draft} ? #{alert.not_submitted} : #{alert.not_done}, ${apiError}, ${fieldErrors})}"></div>
   </th:block>
   <div th:if="${change.status.name() == 'PENDING_APPROVAL'
            and change.requester.username == shell.username}"

@@ -22,7 +22,7 @@
   </div>
 
   <th:block th:if="${notSubmitted}">
-    <div th:replace="~{fragments/alerts :: submit-error(${apiError}, ${fieldErrors})}"></div>
+    <div th:replace="~{fragments/alerts :: submit-error(#{alert.not_submitted}, ${apiError}, ${fieldErrors})}"></div>
   </th:block>
   <div class="md-columns">
     <form method="post" class="md-stack" data-change-form

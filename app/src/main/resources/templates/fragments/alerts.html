@@ -13,11 +13,11 @@
 </div>
 
 <!--/* A record could not be submitted: every field that stops it, or the violated rule. */-->
-<div th:fragment="submit-error(error, fieldErrors)" class="alert alert-danger md-alert" role="alert"
+<div th:fragment="submit-error(title, error, fieldErrors)" class="alert alert-danger md-alert" role="alert"
      data-testid="alert-submit-error">
   <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
   <div>
-    <p class="md-alert-title" th:text="#{alert.not_submitted}"></p>
+    <p class="md-alert-title" th:text="${title}"></p>
     <p th:each="field : ${fieldErrors}" th:text="#{${field.value}}"></p>
     <p th:if="${#maps.isEmpty(fieldErrors)}" th:text="${error.message}"></p>
     <p class="md-alert-code" th:text="${error.code}" data-testid="error-code"></p>

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -387,6 +388,58 @@ class ChangePagesIT {
 
     signIn("mgr1");
     assertFalse(has(page(url), "alert-pending-locked"));
+  }
+
+  @Test
+  void secondSubmissionDoesNotDenyTheFirst() throws Exception {
+    Long id = fixture.completeSystemChange("emp1", ERP, "HIGH");
+    String url = CHANGES + "/" + id;
+    assertEquals(302, post(url + "/submit", "version=0").statusCode());
+
+    HttpResponse<String> second = post(url + "/submit", "version=0");
+
+    String page = second.body();
+    assertAll(
+        () -> assertEquals(409, second.statusCode()),
+        () -> assertTrue(page.contains("badge-status-pending")),
+        () -> assertTrue(page.contains(">INVALID_STATE_TRANSITION<")),
+        () -> assertTrue(page.contains(">İşlem yapılamadı<")),
+        () -> assertFalse(page.contains("Onaya gönderilemedi")));
+    assertEquals(3, count("approval_steps"));
+  }
+
+  @Test
+  void draftEditedMeanwhileIsNotSubmitted() throws Exception {
+    Long id = fixture.completeSystemChange("emp1", ERP, "HIGH");
+    String url = CHANGES + "/" + id;
+    jdbcTemplate.update("UPDATE changes SET version = 1 WHERE id = ?", id);
+
+    HttpResponse<String> response = post(url + "/submit", "version=0");
+
+    String page = response.body();
+    assertAll(
+        () -> assertEquals(409, response.statusCode()),
+        () -> assertTrue(page.contains("badge-status-draft")),
+        () -> assertTrue(page.contains(">Onaya gönderilemedi<")),
+        () -> assertTrue(page.contains(">CONCURRENT_MODIFICATION<")));
+    assertEquals(0, count("approval_steps"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"sec1", "auditor1"})
+  void readersCannotSubmitTheDraftOfSomebodyElse(String reader) throws Exception {
+    Long id = fixture.completeSystemChange("emp1", ERP, "HIGH");
+    String url = CHANGES + "/" + id;
+    signIn(reader);
+
+    String page = page(url);
+    assertAll(
+        () -> assertTrue(page.contains("badge-status-draft")),
+        () -> assertTrue(has(page, "timeline-preview")),
+        () -> assertFalse(has(page, "btn-submit")),
+        () -> assertFalse(has(page, "btn-edit")));
+    assertEquals(403, post(url + "/submit", "version=0").statusCode());
+    assertEquals(0, count("approval_steps"));
   }
 
   @Test
