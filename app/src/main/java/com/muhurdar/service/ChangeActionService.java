@@ -15,10 +15,12 @@ public class ChangeActionService {
 
   public List<ChangeAction> allowedActions(Change change, User user) {
     List<ChangeAction> actions = new ArrayList<>();
-    if (isRequester(change, user)
-        && change.getType() == ChangeType.SYSTEM_CHANGE
-        && change.getStatus() == ChangeStatus.DRAFT) {
-      actions.add(ChangeAction.EDIT);
+    if (isRequester(change, user) && change.getStatus() == ChangeStatus.DRAFT) {
+      if (change.getType() == ChangeType.SYSTEM_CHANGE) {
+        actions.add(ChangeAction.EDIT);
+      }
+      // Also for an incomplete draft: submitting it tells what is missing.
+      actions.add(ChangeAction.SUBMIT);
     }
     return List.copyOf(actions);
   }

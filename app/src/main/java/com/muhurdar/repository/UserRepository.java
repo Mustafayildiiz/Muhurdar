@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -78,4 +79,17 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
   String lockManagerHierarchy();
 
   List<User> findByManagerId(Long managerId);
+
+  /**
+   * Active users with a role, the one with the fewest pending approval steps first; equal numbers
+   * are ordered by username.
+   */
+  @Query(
+      "select u from User u join u.roles r"
+          + " where r.name = :role and u.active = true and u.id not in :excluded"
+          + " order by (select count(s) from ApprovalStep s"
+          + " where s.approver = u and s.decision = com.muhurdar.model.Decision.PENDING),"
+          + " u.username")
+  List<User> findByLeastPendingSteps(
+      @Param("role") Role role, @Param("excluded") Collection<Long> excluded, Limit limit);
 }

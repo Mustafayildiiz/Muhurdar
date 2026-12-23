@@ -67,9 +67,10 @@ public class ApprovalStep {
   @Column(name = "added_by_risk_raise", nullable = false)
   private boolean addedByRiskRaise = false;
 
+  /** Null until the step is stored; a value would make Spring Data take it for a stored one. */
   @Version
   @Column(nullable = false)
-  private Long version = 0L;
+  private Long version;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;

@@ -1,0 +1,236 @@
+package com.muhurdar.service;
+
+import static com.muhurdar.core.clock.ClockConfig.ISTANBUL_ZONE;
+
+import com.muhurdar.core.exception.BusinessException;
+import com.muhurdar.core.exception.ErrorCode;
+import com.muhurdar.core.exception.FieldValidationError;
+import com.muhurdar.core.exception.MissingFieldsException;
+import com.muhurdar.core.security.CurrentUser;
+import com.muhurdar.dto.ApprovalStepResponse;
+import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.SystemChangeRequest;
+import com.muhurdar.mapper.ChangeMapper;
+import com.muhurdar.model.AccessRequestDetail;
+import com.muhurdar.model.ApprovalStep;
+import com.muhurdar.model.AuditAction;
+import com.muhurdar.model.Change;
+import com.muhurdar.model.ChangeRevision;
+import com.muhurdar.model.ChangeStatus;
+import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.RiskLevel;
+import com.muhurdar.model.SystemChangeDetail;
+import com.muhurdar.model.TargetSystem;
+import com.muhurdar.model.User;
+import com.muhurdar.repository.AccessRequestDetailRepository;
+import com.muhurdar.repository.ApprovalStepRepository;
+import com.muhurdar.repository.ChangeRepository;
+import com.muhurdar.repository.ChangeRevisionRepository;
+import com.muhurdar.repository.SystemChangeDetailRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+/** Submits drafts for approval (docs/modules/approval-engine.md). */
+@Service
+public class ChangeSubmissionService {
+
+  private final CurrentUser currentUser;
+  private final ChangeService changeService;
+  private final ChangeRepository changeRepository;
+  private final SystemChangeDetailRepository systemChangeRepository;
+  private final AccessRequestDetailRepository accessRequestRepository;
+  private final ApprovalStepRepository approvalStepRepository;
+  private final ChangeRevisionRepository revisionRepository;
+  private final ApprovalChainFactory chainFactory;
+  private final ChangeMapper mapper;
+  private final AuditService auditService;
+  private final Clock clock;
+
+  public ChangeSubmissionService(
+      CurrentUser currentUser,
+      ChangeService changeService,
+      ChangeRepository changeRepository,
+      SystemChangeDetailRepository systemChangeRepository,
+      AccessRequestDetailRepository accessRequestRepository,
+      ApprovalStepRepository approvalStepRepository,
+      ChangeRevisionRepository revisionRepository,
+      ApprovalChainFactory chainFactory,
+      ChangeMapper mapper,
+      AuditService auditService,
+      Clock clock) {
+    this.currentUser = currentUser;
+    this.changeService = changeService;
+    this.changeRepository = changeRepository;
+    this.systemChangeRepository = systemChangeRepository;
+    this.accessRequestRepository = accessRequestRepository;
+    this.approvalStepRepository = approvalStepRepository;
+    this.revisionRepository = revisionRepository;
+    this.chainFactory = chainFactory;
+    this.mapper = mapper;
+    this.auditService = auditService;
+    this.clock = clock;
+  }
+
+  /** What the approval of a record depends on, whatever its type. */
+  private record Subject(
+      User person, TargetSystem system, RiskLevel floor, Map<String, Object> details) {}
+
+  /** Starts the approval of a draft; only its requester may do that. */
+  @Transactional
+  public ChangeDetail submit(Long id, Long version) {
+    User user = currentUser.require();
+    Change change = changeService.lockForRequester(id, user);
+    if (change.getStatus() != ChangeStatus.DRAFT) {
+      throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    ChangeService.requireVersion(change, version);
+    if (change.getType() == ChangeType.SYSTEM_CHANGE) {
+      requireComplete(systemChangeOf(change));
+    }
+    Subject subject = subjectOf(change);
+    // The system or permission may have become riskier since the draft was saved.
+    if (change.getRiskLevel().isLowerThan(subject.floor())) {
+      throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
+    }
+    List<ApprovalStep> steps = chainFactory.create(change, subject.person(), subject.system());
+
+    Instant now = clock.instant();
+    approvalStepRepository.saveAll(steps);
+    ChangeRevision revision = new ChangeRevision();
+    revision.setChange(change);
+    revision.setRevision(change.getRevision());
+    revision.setSnapshot(snapshot(change, subject));
+    revision.setSubmittedAt(now);
+    revisionRepository.save(revision);
+    change.setStatus(ChangeStatus.PENDING_APPROVAL);
+    change.setUpdatedAt(now);
+    changeRepository.saveAndFlush(change);
+    Map<String, Object> submitted = new LinkedHashMap<>();
+    submitted.put("revision", change.getRevision());
+    submitted.put("approverIds", steps.stream().map(step -> step.getApprover().getId()).toList());
+    auditService.record(
+        AuditAction.CHANGE_SUBMITTED, ChangeService.ENTITY_TYPE, id, null, submitted);
+    return changeService.detail(id);
+  }
+
+  /** Creates a system change and submits it; when that fails, no draft is left behind. */
+  @Transactional
+  public ChangeDetail createAndSubmit(SystemChangeRequest request) {
+    ChangeDetail draft = changeService.createSystemChange(request);
+    return submit(draft.id(), draft.version());
+  }
+
+  /** Saves a draft and submits it; when that fails, the draft stays as it was. */
+  @Transactional
+  public ChangeDetail updateAndSubmit(Long id, SystemChangeRequest request) {
+    ChangeDetail draft = changeService.updateSystemChange(id, request);
+    return submit(id, draft.version());
+  }
+
+  /**
+   * The chain a draft would get now; empty when there is no suitable approver. Until the submission
+   * it may still change, for example with the workload of the approvers.
+   */
+  @Transactional(readOnly = true)
+  public List<ApprovalStepResponse> previewChain(Long id) {
+    Change change = changeService.requireVisible(id, currentUser.require());
+    if (change.getStatus() != ChangeStatus.DRAFT) {
+      throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    Subject subject = subjectOf(change);
+    try {
+      return chainFactory.create(change, subject.person(), subject.system()).stream()
+          .map(mapper::toResponse)
+          .toList();
+    } catch (BusinessException exception) {
+      return List.of();
+    }
+  }
+
+  /** R5; docs/11 also requires the steps, for which the catalog has no code of its own. */
+  private static void requireComplete(SystemChangeDetail detail) {
+    boolean backoutPlanMissing = !StringUtils.hasText(detail.getBackoutPlan());
+    boolean checklistMissing = detail.getChecklist().stream().noneMatch(StringUtils::hasText);
+    List<FieldValidationError> missing = new ArrayList<>();
+    if (!StringUtils.hasText(detail.getSteps())) {
+      missing.add(new FieldValidationError("steps", "NOT_BLANK"));
+    }
+    if (backoutPlanMissing) {
+      missing.add(new FieldValidationError("backoutPlan", "NOT_BLANK"));
+    }
+    if (checklistMissing) {
+      missing.add(new FieldValidationError("checklist", "NOT_EMPTY"));
+    }
+    if (backoutPlanMissing) {
+      throw new MissingFieldsException(ErrorCode.BACKOUT_PLAN_REQUIRED, missing);
+    }
+    if (checklistMissing) {
+      throw new MissingFieldsException(ErrorCode.CHECKLIST_REQUIRED, missing);
+    }
+    if (!missing.isEmpty()) {
+      throw new MissingFieldsException(ErrorCode.VALIDATION_FAILED, missing);
+    }
+  }
+
+  private Subject subjectOf(Change change) {
+    Map<String, Object> details = new LinkedHashMap<>();
+    if (change.getType() == ChangeType.SYSTEM_CHANGE) {
+      SystemChangeDetail detail = systemChangeOf(change);
+      TargetSystem system = detail.getTargetSystem();
+      details.put("targetSystemId", system.getId());
+      details.put("targetSystem", system.getName());
+      details.put("steps", detail.getSteps());
+      details.put("backoutPlan", detail.getBackoutPlan());
+      details.put("checklist", List.copyOf(detail.getChecklist()));
+      return new Subject(change.getRequester(), system, system.getRiskLevel(), details);
+    }
+    AccessRequestDetail detail =
+        accessRequestRepository
+            .findById(change.getId())
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    details.put("targetUserId", detail.getTargetUser().getId());
+    details.put("targetUser", detail.getTargetUser().getFullName());
+    details.put("permissionId", detail.getPermission().getId());
+    details.put("permission", detail.getPermission().getCode());
+    details.put("validUntil", detail.getValidUntil().toString());
+    details.put("reason", detail.getReason());
+    return new Subject(
+        detail.getTargetUser(),
+        detail.getPermission().getSystem(),
+        detail.getPermission().getRiskLevel(),
+        details);
+  }
+
+  private SystemChangeDetail systemChangeOf(Change change) {
+    return systemChangeRepository
+        .findById(change.getId())
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+  }
+
+  /**
+   * The record as submitted. It holds the names next to the ids, because a later rename must not
+   * change what was approved.
+   */
+  private static Map<String, Object> snapshot(Change change, Subject subject) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("title", change.getTitle());
+    values.put("description", change.getDescription());
+    values.put("riskLevel", change.getRiskLevel().name());
+    values.put("riskFloor", change.getRiskFloor().name());
+    values.put(
+        "plannedAt",
+        change.getPlannedAt() == null
+            ? null
+            : OffsetDateTime.ofInstant(change.getPlannedAt(), ISTANBUL_ZONE).toString());
+    values.putAll(subject.details());
+    return values;
+  }
+}
