@@ -144,6 +144,10 @@
             <failsOnError>true</failsOnError>
             <failOnViolation>true</failOnViolation>
             <includeTestSourceDirectory>true</includeTestSourceDirectory>
+            <!-- Only written code; annotation processors add generated classes to the default. -->
+            <sourceDirectories>
+              <sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
+            </sourceDirectories>
           </configuration>
         </plugin>
         <plugin>

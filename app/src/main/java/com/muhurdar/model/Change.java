@@ -65,9 +65,10 @@ public class Change {
   @Column(name = "cancelled_at")
   private Instant cancelledAt;
 
+  /** Empty until the record is stored: Spring Data takes a set version for an existing row. */
   @Version
   @Column(nullable = false)
-  private Long version = 0L;
+  private Long version;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;

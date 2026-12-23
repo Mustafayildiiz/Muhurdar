@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{changes.title}, activeNav='changes', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <h1 class="md-page-title" th:text="#{changes.title}" data-testid="page-title"></h1>
+    <a th:href="@{/changes/new}" class="btn btn-primary" data-testid="btn-new-change">
+      <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+      <span th:text="#{changes.new}"></span>
+    </a>
+  </div>
+  <div class="md-stack">
+    <form method="get" th:action="@{/changes}" class="md-panel md-filters" role="search"
+          th:aria-label="#{filter.label}">
+      <!--/* Wide screens search in the top bar; this field then only keeps the search text. */-->
+      <div class="d-lg-none">
+        <label class="form-label" for="filter-text" th:text="#{search.label}"></label>
+        <input id="filter-text" name="q" type="search" class="form-control" maxlength="150"
+               th:value="${filter.q}" th:placeholder="#{search.placeholder}"
+               data-testid="input-filter-text">
+      </div>
+      <div>
+        <label class="form-label" for="filter-status" th:text="#{changes.status}"></label>
+        <select id="filter-status" name="status" class="form-select"
+                data-testid="select-filter-status">
+          <option value="" th:text="#{filter.all}"></option>
+          <option th:each="option : ${statusOptions}" th:value="${option.value}"
+                  th:text="#{${option.label.messageKey}}"
+                  th:selected="${option.value == filter.status}"></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-type" th:text="#{changes.type}"></label>
+        <select id="filter-type" name="type" class="form-select" data-testid="select-filter-type">
+          <option value="" th:text="#{filter.all}"></option>
+          <option th:each="option : ${typeOptions}" th:value="${option.value}"
+                  th:text="#{${option.label.messageKey}}"
+                  th:selected="${option.value == filter.type}"></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-risk" th:text="#{risk.label}"></label>
+        <select id="filter-risk" name="riskLevel" class="form-select"
+                data-testid="select-filter-risk">
+          <option value="" th:text="#{filter.all}"></option>
+          <th:block th:replace="~{fragments/risk :: options(${filter.riskLevel})}"></th:block>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-from" th:text="#{changes.filter.from}"></label>
+        <input id="filter-from" name="from" type="date" class="form-control" max="9999-12-31"
+               th:value="${filter.from}" data-testid="input-filter-from">
+      </div>
+      <div>
+        <label class="form-label" for="filter-to" th:text="#{changes.filter.to}"></label>
+        <input id="filter-to" name="to" type="date" class="form-control" max="9999-12-31"
+               th:value="${filter.to}" data-testid="input-filter-to">
+      </div>
+      <button type="submit" class="btn btn-secondary" data-testid="btn-apply-filters">
+        <span class="md-icon md-icon-filter" aria-hidden="true"></span>
+        <span th:text="#{filter.apply}"></span>
+      </button>
+      <ul th:if="${filtered}" class="md-chips" th:aria-label="#{filter.active}"
+          th:with="dateFormat=${#messages.msg('format.date')}">
+        <li th:if="${filter.q}">
+          <a th:replace="~{fragments/lists :: chip('q', #{changes.filter.text}, ${filter.q},
+              ${filter.urlWithout('q')})}"></a>
+        </li>
+        <th:block th:each="option : ${statusOptions}">
+          <li th:if="${option.value == filter.status}">
+            <a th:replace="~{fragments/lists :: chip('status', #{changes.status},
+                #{${option.label.messageKey}}, ${filter.urlWithout('status')})}"></a>
+          </li>
+        </th:block>
+        <th:block th:each="option : ${typeOptions}">
+          <li th:if="${option.value == filter.type}">
+            <a th:replace="~{fragments/lists :: chip('type', #{changes.type},
+                #{${option.label.messageKey}}, ${filter.urlWithout('type')})}"></a>
+          </li>
+        </th:block>
+        <li th:if="${filter.riskLevel}" th:switch="${filter.riskLevel.name()}">
+          <th:block th:case="'LOW'">
+            <a th:replace="~{fragments/lists :: chip('risk', #{risk.label}, #{risk.low},
+                ${filter.urlWithout('riskLevel')})}"></a>
+          </th:block>
+          <th:block th:case="'MEDIUM'">
+            <a th:replace="~{fragments/lists :: chip('risk', #{risk.label}, #{risk.medium},
+                ${filter.urlWithout('riskLevel')})}"></a>
+          </th:block>
+          <th:block th:case="'HIGH'">
+            <a th:replace="~{fragments/lists :: chip('risk', #{risk.label}, #{risk.high},
+                ${filter.urlWithout('riskLevel')})}"></a>
+          </th:block>
+        </li>
+        <li th:if="${filter.from}">
+          <a th:replace="~{fragments/lists :: chip('from', #{changes.filter.from},
+              ${#temporals.format(filter.from, dateFormat)}, ${filter.urlWithout('from')})}"></a>
+        </li>
+        <li th:if="${filter.to}">
+          <a th:replace="~{fragments/lists :: chip('to', #{changes.filter.to},
+              ${#temporals.format(filter.to, dateFormat)}, ${filter.urlWithout('to')})}"></a>
+        </li>
+        <li th:unless="${#lists.isEmpty(rows)}">
+          <a th:href="@{/changes}" class="btn btn-link" th:text="#{filter.clear}"
+             data-testid="btn-clear-filters"></a>
+        </li>
+      </ul>
+    </form>
+
+    <!--/* th:replace runs before th:if, so the condition needs an element of its own. */-->
+    <th:block th:if="${#lists.isEmpty(rows)}">
+      <th:block th:if="${filtered}">
+        <section th:replace="~{fragments/lists :: empty-filtered('/changes')}"></section>
+      </th:block>
+      <th:block th:unless="${filtered}">
+        <section class="md-panel md-empty" data-testid="empty-state">
+          <span class="md-empty-icon">
+            <span class="md-icon md-icon-file-text" aria-hidden="true"></span>
+          </span>
+          <h2 class="md-section-title" th:text="#{changes.empty.title}"></h2>
+          <p th:text="#{changes.empty.text}"></p>
+        </section>
+      </th:block>
+    </th:block>
+
+    <th:block th:unless="${#lists.isEmpty(rows)}">
+      <div class="md-table-panel">
+        <table class="table md-table" data-testid="tbl-changes">
+          <thead>
+            <tr>
+              <th scope="col" th:text="#{changes.column.number}"></th>
+              <th scope="col" th:text="#{changes.column.title}"></th>
+              <th scope="col" class="d-none d-lg-table-cell" th:text="#{changes.type}"></th>
+              <th scope="col" th:text="#{changes.status}"></th>
+              <th scope="col" th:text="#{risk.label}"></th>
+              <th scope="col" class="d-none d-lg-table-cell" aria-sort="descending">
+                <span class="md-sorted">
+                  <span th:text="#{changes.column.updated}"></span>
+                  <span class="md-icon md-icon-14 md-icon-arrow-down" aria-hidden="true"></span>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="row : ${rows}" th:data-testid="${'row-change-' + row.change.id}">
+              <td>
+                <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono md-record-no"
+                   th:text="${row.change.displayNo}"
+                   th:data-testid="${'link-change-' + row.change.id}"></a>
+              </td>
+              <td class="md-table-title md-record-title" th:text="${row.change.title}"></td>
+              <td class="d-none d-lg-table-cell">
+                <span th:replace="~{fragments/change :: type(${row.type})}"></span>
+              </td>
+              <td><span th:replace="~{fragments/change :: status(${row.status})}"></span></td>
+              <td>
+                <th:block th:replace="~{fragments/risk :: badge(${row.change.riskLevel})}"></th:block>
+              </td>
+              <td class="d-none d-lg-table-cell">
+                <time th:replace="~{fragments/change :: date-time(${row.change.updatedAt})}"></time>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{changes.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+    </th:block>
+  </div>
+</th:block>
+</body>
+</html>

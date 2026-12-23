@@ -66,7 +66,7 @@
 }
 
 .md-filters > div {
-  flex: 1 1 190px;
+  flex: 1 1 160px;
   max-width: 280px;
 }
 
@@ -75,6 +75,41 @@
     flex-basis: 100%;
     max-width: none;
   }
+}
+
+/* Filters in use, on a line of their own below the fields. */
+.md-chips {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--md-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-space-1);
+  padding: 3px var(--md-space-2);
+  color: var(--md-brand-primary-text);
+  background-color: var(--md-brand-primary-subtle);
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-pill);
+  font-size: 12px;
+  line-height: 18px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.md-chip:hover {
+  border-color: var(--md-border-strong);
+}
+
+.md-chip .md-icon {
+  flex: none;
 }
 
 .md-table-panel {
@@ -382,4 +417,292 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--md-space-2);
+}
+
+/* ---- Records ---- */
+
+/* Main column and a narrow one beside it; below each other when there is no room. */
+.md-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--md-space-5);
+}
+
+.md-columns > :first-child {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.md-columns > aside {
+  flex: 0 1 380px;
+}
+
+@media (max-width: 1199.98px) {
+  .md-columns > :first-child,
+  .md-columns > aside {
+    flex: 1 0 100%;
+  }
+}
+
+.md-columns .md-form {
+  max-width: none;
+}
+
+.md-panel-text {
+  margin: 0;
+  color: var(--md-text-secondary);
+}
+
+.md-record-header {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.md-record-header > div {
+  min-width: 0;
+}
+
+.md-record-meta,
+.md-record-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--md-space-1) var(--md-space-2);
+  margin: 0;
+}
+
+.md-record-meta {
+  margin: var(--md-space-1) 0;
+  color: var(--md-text-secondary);
+}
+
+.md-record-badges {
+  margin-top: var(--md-space-2);
+}
+
+.md-record-floor {
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-record-type {
+  vertical-align: middle;
+  color: var(--md-brand-primary-text);
+}
+
+.md-record-title {
+  overflow-wrap: anywhere;
+}
+
+.md-record-no {
+  white-space: nowrap;
+}
+
+.md-record-no:not(:hover) {
+  text-decoration: none;
+}
+
+.md-tabs .nav-link {
+  padding: var(--md-space-3) var(--md-space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background-color: transparent;
+}
+
+.md-tabs .nav-link.active {
+  border-bottom-color: var(--md-brand-primary-text);
+  background-color: transparent;
+  font-weight: 600;
+}
+
+.md-record {
+  margin-top: var(--md-space-4);
+  padding: 0;
+  border-radius: 0;
+}
+
+.md-record > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-3);
+  padding: var(--md-space-4);
+}
+
+.md-record > section + section {
+  border-top: 1px solid var(--md-border-default);
+}
+
+.md-record :is(p, dl, ul) {
+  margin: 0;
+}
+
+.md-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-2);
+}
+
+.md-facts > div {
+  display: flex;
+  gap: var(--md-space-1) var(--md-space-3);
+}
+
+.md-facts dt {
+  flex: 0 0 160px;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 22px;
+}
+
+.md-facts dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .md-record-header {
+    flex-wrap: wrap;
+  }
+
+  .md-facts > div {
+    flex-direction: column;
+  }
+
+  .md-facts dt {
+    flex-basis: auto;
+    line-height: 18px;
+  }
+}
+
+.md-multiline {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.md-missing {
+  color: var(--md-text-secondary);
+}
+
+.md-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.md-checklist li {
+  display: flex;
+  gap: var(--md-space-2);
+  overflow-wrap: anywhere;
+}
+
+/* Looks like a ticked checkbox, but there is nothing to operate. */
+.md-tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--md-text-inverse);
+  background-color: var(--md-brand-primary);
+  border-radius: var(--md-radius-sm);
+}
+
+/* Checklist of the form: items with a field for one more below them. */
+.md-check-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-2);
+  padding: var(--md-space-3);
+  border: 1px solid var(--md-border-strong);
+  border-radius: var(--md-radius-md);
+}
+
+.md-check-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-2);
+  overflow-wrap: anywhere;
+}
+
+.md-check-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-space-2);
+}
+
+.md-check-add .form-control {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.md-field-narrow {
+  max-width: 320px;
+}
+
+/* ---- Toast ---- */
+
+/* At the bottom, because the actions of the page are at the top right. */
+.md-toast {
+  position: fixed;
+  bottom: var(--md-space-5);
+  right: var(--md-space-5);
+  z-index: 1090;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--md-space-3);
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--md-space-4));
+  padding: var(--md-space-3) var(--md-space-4);
+  border: 0;
+  border-left: 4px solid var(--md-feedback-success-fg);
+}
+
+.md-toast > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.md-toast > .md-icon {
+  flex: none;
+  color: var(--md-feedback-success-fg);
+}
+
+.md-toast p {
+  margin: 0;
+  color: var(--md-text-secondary);
+}
+
+.md-toast .md-toast-title {
+  margin-bottom: var(--md-space-1);
+  color: var(--md-text-primary);
+  font-weight: 600;
+}
+
+.md-toast-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--md-text-primary);
+  background: none;
+  border: 0;
+  border-radius: var(--md-radius-sm);
+}
+
+@media (max-width: 575.98px) {
+  .md-toast {
+    right: var(--md-space-4);
+  }
 }

@@ -3,7 +3,6 @@ package com.muhurdar.repository;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.RoleEntity;
 import com.muhurdar.model.User;
-import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Order;
@@ -11,7 +10,6 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -22,10 +20,6 @@ public final class UserSpecifications {
   /** The default collation may sort by code point, which puts Turkish letters after "z". */
   private static final String TURKISH_COLLATION = "\"tr-x-icu\"";
 
-  private static final String TURKISH_LETTERS = "İIıÇçĞğÖöŞşÜüÂâÎîÛû";
-  private static final String PLAIN_LETTERS = "iiiccggoossuuaaiiuu";
-  private static final char ESCAPE = '\\';
-
   private UserSpecifications() {}
 
   /**
@@ -33,11 +27,10 @@ public final class UserSpecifications {
    * sides, so "yilmaz", "YILMAZ" and "yılmaz" find the same people.
    */
   public static Specification<User> containsText(String text) {
-    String pattern = "%" + escape(fold(text)) + "%";
     return (root, query, cb) ->
         cb.or(
-            cb.like(folded(cb, root.get("username")), pattern, ESCAPE),
-            cb.like(folded(cb, root.get("fullName")), pattern, ESCAPE));
+            TextSearch.contains(cb, root.get("username"), text),
+            TextSearch.contains(cb, root.get("fullName"), text));
   }
 
   public static Specification<User> hasRole(Role role) {
@@ -74,28 +67,5 @@ public final class UserSpecifications {
       query.orderBy(orders);
       return filter.toPredicate(root, query, cb);
     };
-  }
-
-  private static Expression<String> folded(CriteriaBuilder cb, Expression<String> value) {
-    return cb.lower(
-        cb.function(
-            "translate",
-            String.class,
-            value,
-            cb.literal(TURKISH_LETTERS),
-            cb.literal(PLAIN_LETTERS)));
-  }
-
-  private static String fold(String text) {
-    StringBuilder folded = new StringBuilder(text.length());
-    for (char letter : text.toCharArray()) {
-      int index = TURKISH_LETTERS.indexOf(letter);
-      folded.append(index < 0 ? letter : PLAIN_LETTERS.charAt(index));
-    }
-    return folded.toString().toLowerCase(Locale.ROOT);
-  }
-
-  private static String escape(String text) {
-    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

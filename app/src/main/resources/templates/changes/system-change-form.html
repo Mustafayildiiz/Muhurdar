@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=${change} ? ${change.displayNo} : #{changes.new}, activeNav='changes', content=~{changes/system-change-form :: content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
+        <ol>
+          <li><a th:href="@{/changes}" th:text="#{changes.title}" data-testid="link-changes"></a></li>
+          <li th:if="${change}">
+            <a th:href="@{/changes/{id}(id=${change.id})}" th:text="${change.displayNo}"
+               data-testid="link-change"></a>
+          </li>
+          <li aria-current="page"
+              th:text="${change} ? #{common.edit} : #{changes.crumb.new}"></li>
+        </ol>
+      </nav>
+      <h1 class="md-page-title" data-testid="page-title"
+          th:text="${change} ? #{changes.form.edit(${change.displayNo}, ${change.revision})} : #{changes.new}"></h1>
+    </div>
+  </div>
+
+  <div class="md-columns">
+    <form method="post" class="md-stack" data-change-form
+          th:action="${change} ? @{/changes/{id}/edit(id=${change.id})} : @{/changes/new}">
+      <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+      <input th:if="${form.version != null}" type="hidden" name="version" th:value="${form.version}">
+
+      <div class="md-panel md-form">
+        <h2 class="md-section-title" th:text="#{changes.section.general}"></h2>
+
+        <div th:with="error=${fieldErrors['title']}">
+          <label th:replace="~{fragments/forms :: label('change-title', #{changes.column.title})}"></label>
+          <input id="change-title" name="title" type="text" class="form-control" maxlength="150"
+                 th:value="${form.title}" th:classappend="${error} ? 'is-invalid'"
+                 th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'change-title-error change-title-hint'
+                     : 'change-title-hint'"
+                 autocomplete="off" required data-testid="input-title">
+          <p th:replace="~{fragments/forms :: error('change-title', ${error})}"></p>
+          <p id="change-title-hint" class="form-text" th:text="#{changes.form.title_hint}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['description']}">
+          <label th:replace="~{fragments/forms :: label('change-description', #{changes.description})}"></label>
+          <textarea id="change-description" name="description" class="form-control" rows="4"
+                    maxlength="4000" th:text="${form.description}"
+                    th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'change-description-error'"
+                    required data-testid="textarea-description"></textarea>
+          <p th:replace="~{fragments/forms :: error('change-description', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['targetSystemId']}">
+          <label th:replace="~{fragments/forms :: label('change-system', #{changes.system})}"></label>
+          <select id="change-system" name="targetSystemId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'change-system-error'"
+                  required data-testid="select-target-system">
+            <option value="" th:text="#{common.choose}"
+                    th:attr="data-risk-hint=#{changes.form.risk_hint}"></option>
+            <th:block th:each="system : ${systems}" th:switch="${system.riskLevel.name()}">
+              <option th:case="'LOW'" th:value="${system.id}" data-risk="LOW"
+                      th:text="#{changes.form.system(${system.name}, #{risk.low})}"
+                      th:attr="data-risk-hint=#{changes.form.risk_hint.low(${system.name})}"
+                      th:selected="${system.id == form.targetSystemId}"></option>
+              <option th:case="'MEDIUM'" th:value="${system.id}" data-risk="MEDIUM"
+                      th:text="#{changes.form.system(${system.name}, #{risk.medium})}"
+                      th:attr="data-risk-hint=#{changes.form.risk_hint.medium(${system.name})}"
+                      th:selected="${system.id == form.targetSystemId}"></option>
+              <option th:case="'HIGH'" th:value="${system.id}" data-risk="HIGH"
+                      th:text="#{changes.form.system(${system.name}, #{risk.high})}"
+                      th:attr="data-risk-hint=#{changes.form.risk_hint.high(${system.name})}"
+                      th:selected="${system.id == form.targetSystemId}"></option>
+            </th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('change-system', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['steps']}">
+          <label class="form-label" for="change-steps" th:text="#{changes.steps}"></label>
+          <textarea id="change-steps" name="steps" class="form-control" rows="4" maxlength="4000"
+                    th:text="${form.steps}" th:classappend="${error} ? 'is-invalid'"
+                    th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'change-steps-error change-steps-hint'
+                        : 'change-steps-hint'"
+                    data-testid="textarea-steps"></textarea>
+          <p th:replace="~{fragments/forms :: error('change-steps', ${error})}"></p>
+          <p id="change-steps-hint" class="form-text" th:text="#{changes.form.draft_hint}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['backoutPlan']}">
+          <label class="form-label" for="change-backout" th:text="#{changes.backout}"></label>
+          <textarea id="change-backout" name="backoutPlan" class="form-control" rows="4"
+                    maxlength="4000" th:text="${form.backoutPlan}"
+                    th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'change-backout-error change-backout-hint'
+                        : 'change-backout-hint'"
+                    data-testid="textarea-backout-plan"></textarea>
+          <p th:replace="~{fragments/forms :: error('change-backout', ${error})}"></p>
+          <p id="change-backout-hint" class="form-text" th:text="#{changes.form.backout_hint}"></p>
+        </div>
+
+        <fieldset th:with="error=${fieldErrors['checklist']}" aria-describedby="change-checklist-hint">
+          <legend class="form-label" th:text="#{changes.checklist}"></legend>
+          <div class="md-check-box">
+            <!--/* A ticked item belongs to the record; the others are only suggestions. */-->
+            <div class="md-check-items" data-testid="checkbox-list-checklist" data-checklist>
+              <div th:each="item, row : ${form.checklist}" class="form-check">
+                <input th:id="${'checklist-' + row.count}" name="checklist" type="checkbox" checked
+                       class="form-check-input" th:value="${item}"
+                       th:data-testid="${'checkbox-checklist-' + row.count}">
+                <label class="form-check-label" th:for="${'checklist-' + row.count}"
+                       th:text="${item}"></label>
+              </div>
+              <th:block th:each="key, row : ${checklistSuggestions}" th:with="item=#{${key}}">
+                <div th:unless="${#lists.contains(form.checklist, item)}" class="form-check">
+                  <input th:id="${'checklist-suggestion-' + row.count}" name="checklist"
+                         type="checkbox" class="form-check-input" th:value="${item}"
+                         th:data-testid="${'checkbox-checklist-suggestion-' + row.count}">
+                  <label class="form-check-label" th:for="${'checklist-suggestion-' + row.count}"
+                         th:text="${item}"></label>
+                </div>
+              </th:block>
+            </div>
+            <template data-checklist-template>
+              <div class="form-check">
+                <input name="checklist" type="checkbox" checked class="form-check-input">
+                <label class="form-check-label"></label>
+              </div>
+            </template>
+            <div class="md-check-add">
+              <input id="checklist-item" name="checklistItem" type="text" class="form-control"
+                     maxlength="200" th:aria-label="#{changes.form.new_item}"
+                     th:placeholder="#{changes.form.new_item}" autocomplete="off"
+                     data-testid="input-checklist-item">
+              <button type="button" class="btn btn-link" data-checklist-add
+                      data-testid="btn-add-item">
+                <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+                <span th:text="#{changes.form.add_item}"></span>
+              </button>
+            </div>
+          </div>
+          <p th:replace="~{fragments/forms :: error('change-checklist', ${error})}"></p>
+          <p id="change-checklist-hint" class="form-text"
+             th:text="#{changes.form.checklist_hint}"></p>
+        </fieldset>
+
+        <div class="md-field-narrow" th:with="error=${fieldErrors['plannedAt']}">
+          <label class="form-label" for="change-planned" th:text="#{changes.planned}"></label>
+          <input id="change-planned" name="plannedAt" type="datetime-local" class="form-control"
+                 max="9999-12-31T23:59" th:value="${form.plannedAt}"
+                 th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'change-planned-error'"
+                 data-testid="input-planned-at">
+          <p th:replace="~{fragments/forms :: error('change-planned', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['riskLevel']}">
+          <label th:replace="~{fragments/forms :: label('change-risk', #{changes.form.risk})}"></label>
+          <select id="change-risk" name="riskLevel" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'change-risk-error change-risk-hint'
+                      : 'change-risk-hint'"
+                  th:attr="data-below-floor=#{changes.form.below_floor}"
+                  required data-testid="select-risk">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('change-risk', ${error})}"></p>
+          <!--/* The script replaces the text with the one of the chosen system. */-->
+          <p id="change-risk-hint" class="form-text" aria-live="polite"
+             th:text="#{changes.form.risk_hint}" data-testid="risk-floor-hint"></p>
+        </div>
+      </div>
+
+      <div class="md-form-actions">
+        <a th:href="${change} ? @{/changes/{id}(id=${change.id})} : @{/changes}" class="btn btn-link"
+           th:text="#{common.cancel}" data-testid="btn-cancel-form"></a>
+        <button type="submit" class="btn btn-outline" th:text="#{changes.form.save}"
+                data-testid="btn-save-draft"></button>
+      </div>
+    </form>
+    <aside class="md-panel md-panel-list" aria-labelledby="chain-title">
+      <h2 class="md-section-title" id="chain-title" th:text="#{changes.chain.title}"></h2>
+      <p class="md-panel-text" th:text="#{changes.chain.text}"></p>
+    </aside>
+  </div>
+  <script th:src="@{/js/change-form.js}"></script>
+</th:block>
+</body>
+</html>

@@ -12,6 +12,21 @@
   </div>
 </div>
 
+<!--/* Confirms an action in the corner of the page; without a text there is no toast. It stays
+     until it is closed, so nobody has to read against the clock. */-->
+<div th:fragment="toast(title, text)" th:if="${text}" class="toast show md-toast" role="status"
+     data-testid="toast-success">
+  <span class="md-icon md-icon-20 md-icon-check-circle" aria-hidden="true"></span>
+  <div>
+    <p class="md-toast-title" th:text="${title}"></p>
+    <p th:text="${text}"></p>
+  </div>
+  <button type="button" class="md-toast-close" data-bs-dismiss="toast"
+          th:aria-label="#{common.close}" data-testid="btn-close-toast">
+    <span class="md-icon md-icon-16 md-icon-x" aria-hidden="true"></span>
+  </button>
+</div>
+
 <!--/* Confirms a change after the redirect; without a text there is no alert. */-->
 <div th:fragment="success(text, testId)" th:if="${text}" class="alert alert-success md-alert"
      role="status" th:data-testid="${testId}">

@@ -78,6 +78,8 @@ class WebShellIT {
         expected, NAV_ITEM.matcher(home.body()).results().map(hit -> hit.group(1)).toList());
     List<String> links = NAV_LINK.matcher(home.body()).results().map(hit -> hit.group(1)).toList();
     assertEquals(expected.size(), links.size());
+    // The search opens the record list.
+    assertEquals(items.contains("changes"), home.body().contains("input-global-search"));
     for (String link : links) {
       // 404 until the page of the item exists, but never a page the role may not open.
       assertNotEquals(403, client.get(link).statusCode(), link);

@@ -1,0 +1,319 @@
+package com.muhurdar.service;
+
+import static com.muhurdar.core.clock.ClockConfig.ISTANBUL_ZONE;
+
+import com.muhurdar.core.exception.BusinessException;
+import com.muhurdar.core.exception.ErrorCode;
+import com.muhurdar.core.exception.InvalidFieldException;
+import com.muhurdar.core.security.CurrentUser;
+import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.ChangeFilter;
+import com.muhurdar.dto.ChangeSummary;
+import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.SystemChangeRequest;
+import com.muhurdar.mapper.ChangeMapper;
+import com.muhurdar.model.AccessRequestDetail;
+import com.muhurdar.model.AuditAction;
+import com.muhurdar.model.Change;
+import com.muhurdar.model.ChangeStatus;
+import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.RiskLevel;
+import com.muhurdar.model.Role;
+import com.muhurdar.model.SystemChangeDetail;
+import com.muhurdar.model.TargetSystem;
+import com.muhurdar.model.User;
+import com.muhurdar.repository.AccessRequestDetailRepository;
+import com.muhurdar.repository.ApprovalStepRepository;
+import com.muhurdar.repository.ChangeRepository;
+import com.muhurdar.repository.ChangeSpecifications;
+import com.muhurdar.repository.SystemChangeDetailRepository;
+import com.muhurdar.repository.TargetSystemRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+/** Records: who sees them, and drafting system changes (docs/modules/change-management.md). */
+@Service
+public class ChangeService {
+
+  private static final String ENTITY_TYPE = "CHANGE";
+  private static final String TITLE = "title";
+  private static final String RISK_LEVEL = "riskLevel";
+  private static final String RISK_FLOOR = "riskFloor";
+  private static final String PLANNED_AT = "plannedAt";
+  private static final String UPDATED_AT = "updatedAt";
+  private static final String INVALID = "INVALID";
+
+  private static final int MAX_PAGE_SIZE = 100;
+
+  /** Later dates are typing errors, and the database could not store all of them. */
+  private static final int MAX_YEAR = 9999;
+
+  private static final Set<String> SORTABLE_FIELDS = Set.of("id", "createdAt", UPDATED_AT);
+
+  private final CurrentUser currentUser;
+  private final ChangeRepository changeRepository;
+  private final SystemChangeDetailRepository systemChangeRepository;
+  private final AccessRequestDetailRepository accessRequestRepository;
+  private final ApprovalStepRepository approvalStepRepository;
+  private final TargetSystemRepository systemRepository;
+  private final ChangeActionService actionService;
+  private final ChangeMapper mapper;
+  private final AuditService auditService;
+  private final Clock clock;
+
+  public ChangeService(
+      CurrentUser currentUser,
+      ChangeRepository changeRepository,
+      SystemChangeDetailRepository systemChangeRepository,
+      AccessRequestDetailRepository accessRequestRepository,
+      ApprovalStepRepository approvalStepRepository,
+      TargetSystemRepository systemRepository,
+      ChangeActionService actionService,
+      ChangeMapper mapper,
+      AuditService auditService,
+      Clock clock) {
+    this.currentUser = currentUser;
+    this.changeRepository = changeRepository;
+    this.systemChangeRepository = systemChangeRepository;
+    this.accessRequestRepository = accessRequestRepository;
+    this.approvalStepRepository = approvalStepRepository;
+    this.systemRepository = systemRepository;
+    this.actionService = actionService;
+    this.mapper = mapper;
+    this.auditService = auditService;
+    this.clock = clock;
+  }
+
+  /** Lists the records the user may see, last updated first unless sorted otherwise. */
+  @Transactional(readOnly = true)
+  public PageResponse<ChangeSummary> search(ChangeFilter filter, Pageable pageable) {
+    User user = currentUser.require();
+    Specification<Change> matching = visibleTo(user);
+    if (filter.mine()) {
+      matching = matching.and(ChangeSpecifications.requestedBy(user.getId()));
+    }
+    if (filter.status() != null) {
+      matching = matching.and(ChangeSpecifications.hasStatus(filter.status()));
+    }
+    if (filter.type() != null) {
+      matching = matching.and(ChangeSpecifications.hasType(filter.type()));
+    }
+    if (filter.riskLevel() != null) {
+      matching = matching.and(ChangeSpecifications.hasRiskLevel(filter.riskLevel()));
+    }
+    if (filter.from() != null) {
+      matching = matching.and(ChangeSpecifications.createdFrom(startOf("from", filter.from(), 0)));
+    }
+    if (filter.to() != null) {
+      matching = matching.and(ChangeSpecifications.createdBefore(startOf("to", filter.to(), 1)));
+    }
+    if (StringUtils.hasText(filter.q())) {
+      matching = matching.and(ChangeSpecifications.matches(filter.q().strip()));
+    }
+    int size = Math.clamp(pageable.getPageSize(), 1, MAX_PAGE_SIZE);
+    // A query offset is an int; pages that far out are empty anyway.
+    int number = Math.min(pageable.getPageNumber(), Integer.MAX_VALUE / size);
+    return PageResponse.from(
+        changeRepository
+            .findAll(matching, PageRequest.of(number, size, sortableBy(pageable.getSort())))
+            .map(mapper::toSummary));
+  }
+
+  @Transactional(readOnly = true)
+  public ChangeDetail detail(Long id) {
+    User user = currentUser.require();
+    Change change =
+        changeRepository
+            .findOne(visibleTo(user).and(ChangeSpecifications.hasId(id)))
+            .orElseThrow(ChangeService::notFound);
+    return toDetail(change, systemChangeRepository.findById(id).orElse(null), user);
+  }
+
+  /** Creates the draft of a system change. */
+  @Transactional
+  public ChangeDetail createSystemChange(SystemChangeRequest request) {
+    currentUser.requireAnyRole(Role.EMPLOYEE, Role.MANAGER, Role.SYSTEM_OWNER, Role.SECURITY);
+    User requester = currentUser.require();
+    Instant now = clock.instant();
+    Change change = new Change();
+    change.setType(ChangeType.SYSTEM_CHANGE);
+    change.setStatus(ChangeStatus.DRAFT);
+    change.setRequester(requester);
+    change.setCreatedAt(now);
+    change.setUpdatedAt(now);
+    SystemChangeDetail detail = new SystemChangeDetail();
+    apply(request, change, detail, now);
+    changeRepository.save(change);
+    detail.setChange(change);
+    systemChangeRepository.saveAndFlush(detail);
+    Map<String, Object> created = new LinkedHashMap<>();
+    created.put("type", change.getType().name());
+    created.put(TITLE, change.getTitle());
+    created.put(RISK_LEVEL, change.getRiskLevel().name());
+    created.put(RISK_FLOOR, change.getRiskFloor().name());
+    auditService.record(AuditAction.CHANGE_CREATED, ENTITY_TYPE, change.getId(), null, created);
+    return toDetail(change, detail, requester);
+  }
+
+  /** Replaces the content of a system change draft; only its requester may do that. */
+  @Transactional
+  public ChangeDetail updateSystemChange(Long id, SystemChangeRequest request) {
+    User user = currentUser.require();
+    // Checked before the entity is loaded, so that the locking query below reads the newest row.
+    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
+      throw notFound();
+    }
+    Change change = changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);
+    if (!actionService.isRequester(change, user)) {
+      throw new BusinessException(ErrorCode.ACCESS_DENIED);
+    }
+    if (change.getStatus() == ChangeStatus.PENDING_APPROVAL) {
+      throw new BusinessException(ErrorCode.PENDING_EDIT_FORBIDDEN);
+    }
+    if (change.getStatus() != ChangeStatus.DRAFT || change.getType() != ChangeType.SYSTEM_CHANGE) {
+      throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    if (request.version() == null) {
+      throw new InvalidFieldException("version", "NOT_NULL");
+    }
+    if (!request.version().equals(change.getVersion())) {
+      throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+    }
+    SystemChangeDetail detail =
+        systemChangeRepository.findById(id).orElseThrow(ChangeService::notFound);
+    Instant now = clock.instant();
+    Map<String, Object> before = snapshot(change, detail);
+    apply(request, change, detail, now);
+    AuditDiff diff = AuditDiffHelper.diff(before, snapshot(change, detail));
+    if (!diff.newValue().isEmpty()) {
+      // Also raises the version when only the detail row changed.
+      change.setUpdatedAt(now);
+      changeRepository.saveAndFlush(change);
+      Map<String, Object> changed = new LinkedHashMap<>(diff.newValue());
+      changed.put("revision", change.getRevision());
+      auditService.record(AuditAction.CHANGE_UPDATED, ENTITY_TYPE, id, diff.oldValue(), changed);
+    }
+    return toDetail(change, detail, user);
+  }
+
+  /** SECURITY and AUDITOR see all records, ADMIN none, everyone else the ones they belong to. */
+  private Specification<Change> visibleTo(User user) {
+    if (currentUser.hasAnyRole(Role.SECURITY, Role.AUDITOR)) {
+      return Specification.unrestricted();
+    }
+    if (currentUser.hasAnyRole(Role.EMPLOYEE, Role.MANAGER, Role.SYSTEM_OWNER)) {
+      return ChangeSpecifications.involving(user.getId(), clock.instant());
+    }
+    return ChangeSpecifications.none();
+  }
+
+  private void apply(
+      SystemChangeRequest request, Change change, SystemChangeDetail detail, Instant now) {
+    TargetSystem system =
+        systemRepository
+            .findById(request.targetSystemId())
+            .orElseThrow(() -> new BusinessException(ErrorCode.TARGET_SYSTEM_NOT_FOUND));
+    RiskLevel floor = system.getRiskLevel();
+    if (request.riskLevel().isLowerThan(floor)) {
+      throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
+    }
+    change.setTitle(request.title().strip());
+    change.setDescription(textOf(request.description()));
+    change.setRiskLevel(request.riskLevel());
+    change.setRiskFloor(floor);
+    change.setPlannedAt(plannedAt(request.plannedAt(), now));
+    detail.setTargetSystem(system);
+    detail.setSteps(textOf(request.steps()));
+    detail.setBackoutPlan(textOf(request.backoutPlan()));
+    detail.setChecklist(request.checklist().stream().map(String::strip).toList());
+  }
+
+  private static Instant plannedAt(OffsetDateTime plannedAt, Instant now) {
+    if (plannedAt == null) {
+      return null;
+    }
+    if (plannedAt.getYear() > MAX_YEAR) {
+      throw new InvalidFieldException(PLANNED_AT, INVALID);
+    }
+    Instant planned = plannedAt.toInstant();
+    if (planned.isBefore(now)) {
+      throw new BusinessException(ErrorCode.PLANNED_AT_IN_PAST);
+    }
+    return planned;
+  }
+
+  /** Browsers send line breaks as CR LF, API clients mostly as LF; only LF is stored. */
+  private static String textOf(String input) {
+    return StringUtils.hasText(input) ? input.replace("\r\n", "\n").strip() : null;
+  }
+
+  private ChangeDetail toDetail(Change change, SystemChangeDetail systemChange, User user) {
+    AccessRequestDetail accessRequest =
+        systemChange == null ? accessRequestRepository.findById(change.getId()).orElse(null) : null;
+    boolean plannedAtPassed =
+        change.getStatus() == ChangeStatus.APPROVED
+            && change.getPlannedAt() != null
+            && change.getPlannedAt().isBefore(clock.instant());
+    return mapper.toDetail(
+        change,
+        systemChange,
+        accessRequest,
+        approvalStepRepository.findByChangeIdOrderByRevisionAscStepOrderAsc(change.getId()),
+        plannedAtPassed,
+        actionService.allowedActions(change, user),
+        List.of());
+  }
+
+  private static Map<String, Object> snapshot(Change change, SystemChangeDetail detail) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put(TITLE, change.getTitle());
+    values.put("description", change.getDescription());
+    values.put("targetSystemId", detail.getTargetSystem().getId());
+    values.put("steps", detail.getSteps());
+    values.put("backoutPlan", detail.getBackoutPlan());
+    values.put("checklist", List.copyOf(detail.getChecklist()));
+    values.put(
+        PLANNED_AT,
+        change.getPlannedAt() == null
+            ? null
+            : OffsetDateTime.ofInstant(change.getPlannedAt(), ISTANBUL_ZONE).toString());
+    values.put(RISK_LEVEL, change.getRiskLevel().name());
+    values.put(RISK_FLOOR, change.getRiskFloor().name());
+    return values;
+  }
+
+  private static Instant startOf(String field, LocalDate day, int daysLater) {
+    if (day.getYear() < 1 || day.getYear() > MAX_YEAR) {
+      throw new InvalidFieldException(field, INVALID);
+    }
+    return day.plusDays(daysLater).atStartOfDay(ISTANBUL_ZONE).toInstant();
+  }
+
+  private static Sort sortableBy(Sort requested) {
+    Sort sort =
+        Sort.by(
+            requested.stream()
+                .filter(order -> SORTABLE_FIELDS.contains(order.getProperty()))
+                .toList());
+    // Equal times would otherwise move between the pages.
+    return (sort.isSorted() ? sort : Sort.by(Sort.Direction.DESC, UPDATED_AT))
+        .and(Sort.by(Sort.Direction.DESC, "id"));
+  }
+
+  private static BusinessException notFound() {
+    return new BusinessException(ErrorCode.NOT_FOUND);
+  }
+}

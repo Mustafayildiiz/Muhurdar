@@ -22,6 +22,11 @@ public record ShellView(
         NavigationItem.visibleTo(profile.roles(), true));
   }
 
+  /** Whether the record list is open to the user, and with it the search of the top bar. */
+  public boolean canListRecords() {
+    return mainItems.contains(NavigationItem.CHANGES);
+  }
+
   private static String initials(String fullName) {
     String[] names = fullName.strip().split("\\s+");
     String first = firstLetter(names[0]);

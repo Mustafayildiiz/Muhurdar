@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.muhurdar.model.ChangeStatus;
+import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
 import java.io.IOException;
@@ -101,9 +103,18 @@ class TemplateTextsTest {
             UserAdminController.TEXTS,
             SystemAdminController.SYSTEM_TEXTS,
             SystemAdminController.PERMISSION_TEXTS,
-            SodRuleAdminController.TEXTS)) {
+            SodRuleAdminController.TEXTS,
+            ChangePageController.TEXTS)) {
       keys.addAll(texts.messageKeys());
     }
+    for (ChangeStatus status : ChangeStatus.values()) {
+      keys.add(ChangeLabel.of(status).messageKey());
+    }
+    for (ChangeType type : ChangeType.values()) {
+      keys.add(ChangeLabel.of(type).messageKey());
+    }
+    keys.addAll(ChangePageController.CHECKLIST_SUGGESTIONS);
+    keys.addAll(List.of("format.date", "format.date_time"));
     for (RoleMatrixRow row : RoleMatrixRow.ALL) {
       keys.add(row.messageKey());
     }
