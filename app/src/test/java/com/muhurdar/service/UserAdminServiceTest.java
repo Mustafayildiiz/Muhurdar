@@ -21,6 +21,7 @@ import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.exception.FieldValidationError;
 import com.muhurdar.core.exception.InvalidFieldException;
 import com.muhurdar.core.security.CurrentUser;
+import com.muhurdar.dto.RoleUserCount;
 import com.muhurdar.dto.UserCreateRequest;
 import com.muhurdar.dto.UserResponse;
 import com.muhurdar.dto.UserUpdateRequest;
@@ -32,8 +33,10 @@ import com.muhurdar.repository.RoleRepository;
 import com.muhurdar.repository.UserRepository;
 import com.muhurdar.support.MutableClock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +46,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -291,6 +295,91 @@ class UserAdminServiceTest {
   }
 
   @Test
+  @Tag("R7")
+  void roleChangeIsRecordedWithBothLists() {
+    giveRoles(employee, Role.EMPLOYEE);
+    signIn(director);
+
+    UserResponse response = service.changeRoles(3L, Set.of(Role.SECURITY, Role.EMPLOYEE));
+
+    assertEquals(List.of(Role.EMPLOYEE, Role.SECURITY), response.roles());
+    assertEquals(NOW, employee.getUpdatedAt());
+    verify(auditService)
+        .record(
+            AuditAction.ROLES_CHANGED,
+            "USER",
+            3L,
+            Map.of("roles", List.of("EMPLOYEE")),
+            Map.of("roles", List.of("EMPLOYEE", "SECURITY")));
+  }
+
+  @Test
+  @Tag("R7")
+  void sameRoleListLeavesNoTrace() {
+    giveRoles(employee, Role.EMPLOYEE, Role.MANAGER);
+
+    service.changeRoles(3L, Set.of(Role.MANAGER, Role.EMPLOYEE));
+
+    assertEquals(CREATED, employee.getUpdatedAt());
+    verifyNoInteractions(auditService);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = Role.class,
+      names = {"MANAGER", "SYSTEM_OWNER", "SECURITY"})
+  void adminCannotTakeAnApproverRole(Role approverRole) {
+    giveRoles(employee, Role.ADMIN);
+    signIn(employee);
+
+    BusinessException exception =
+        assertThrows(
+            BusinessException.class,
+            () -> service.changeRoles(3L, Set.of(Role.ADMIN, approverRole)));
+
+    assertEquals(ErrorCode.ADMIN_SELF_APPROVER_ROLE, exception.getErrorCode());
+    assertEquals(List.of(Role.ADMIN), UserResponse.from(employee).roles());
+    verifyNoInteractions(auditService);
+  }
+
+  @Test
+  void adminMayChangeTheOwnRolesThatDoNotApprove() {
+    giveRoles(employee, Role.ADMIN, Role.MANAGER);
+    signIn(employee);
+
+    service.changeRoles(3L, Set.of(Role.ADMIN, Role.MANAGER, Role.AUDITOR));
+    UserResponse response = service.changeRoles(3L, Set.of(Role.ADMIN));
+
+    assertEquals(List.of(Role.ADMIN), response.roles());
+  }
+
+  @Test
+  void rolesOfDemoAccountsAndUnknownUsersCannotBeChanged() {
+    employee.setDemo(true);
+
+    assertEquals(
+        ErrorCode.DEMO_ACCOUNT_LOCKED,
+        assertThrows(BusinessException.class, () -> service.changeRoles(3L, Set.of(Role.EMPLOYEE)))
+            .getErrorCode());
+    assertEquals(
+        ErrorCode.NOT_FOUND,
+        assertThrows(BusinessException.class, () -> service.changeRoles(99L, Set.of(Role.EMPLOYEE)))
+            .getErrorCode());
+    verifyNoInteractions(auditService);
+  }
+
+  @Test
+  void rolesWithoutUsersAreCountedAsZero() {
+    when(userRepository.countUsersByRole()).thenReturn(List.of(new RoleUserCount(Role.ADMIN, 2)));
+
+    Map<Role, Long> counts = service.countByRole();
+
+    assertEquals(Set.of(Role.values()), counts.keySet());
+    assertEquals(2, counts.get(Role.ADMIN));
+    assertEquals(0, counts.get(Role.SECURITY));
+  }
+
+  @Test
   void onlyAdminsManageUsers() {
     doThrow(new BusinessException(ErrorCode.ACCESS_DENIED))
         .when(currentUser)
@@ -303,6 +392,8 @@ class UserAdminServiceTest {
         List.<Executable>of(
             () -> service.create(newUser(2L), true),
             () -> service.update(3L, withActive(false)),
+            () -> service.changeRoles(3L, Set.of(Role.EMPLOYEE)),
+            () -> service.countByRole(),
             () -> service.editData(3L),
             () -> service.managerOptions(3L),
             () -> service.search(null, null, null, PageRequest.of(0, 20)))) {
@@ -350,6 +441,14 @@ class UserAdminServiceTest {
     when(userRepository.findById(id)).thenReturn(Optional.of(user));
     when(userRepository.findByIdForUpdate(id)).thenReturn(Optional.of(user));
     return user;
+  }
+
+  private void signIn(User user) {
+    when(currentUser.require()).thenReturn(user);
+  }
+
+  private static void giveRoles(User user, Role... roles) {
+    user.setRoles(new HashSet<>(Arrays.stream(roles).map(RoleEntity::new).toList()));
   }
 
   private void link(User user, User manager) {

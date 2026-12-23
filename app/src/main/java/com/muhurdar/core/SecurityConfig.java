@@ -11,8 +11,10 @@ import com.muhurdar.core.preference.PreferenceLoginSuccessHandler;
 import com.muhurdar.core.security.ApiSecurityErrorHandler;
 import com.muhurdar.core.security.LoginAuthenticationProvider;
 import com.muhurdar.core.security.LoginRateLimiter;
+import com.muhurdar.core.security.SessionRoleFilter;
 import com.muhurdar.core.security.WebLoginFailureHandler;
 import com.muhurdar.model.Role;
+import com.muhurdar.repository.UserRepository;
 import com.muhurdar.service.LoginService;
 import com.muhurdar.service.UserService;
 import jakarta.servlet.DispatcherType;
@@ -28,6 +30,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 /**
  * Authentication and URL level authorization (docs/06). The API uses stateless HTTP Basic, the web
@@ -52,6 +55,10 @@ public class SecurityConfig {
   private static final String[] OVERSIGHT = names(SECURITY, AUDITOR);
   private static final String[] DIRECTORY_READERS = names(ADMIN, SECURITY, AUDITOR);
   private static final String[] ADMINS = names(ADMIN);
+
+  private static final String[] STATIC_RESOURCES = {
+    "/css/**", "/js/**", "/fonts/**", "/img/**", "/webjars/**", "/favicon.ico", "/favicon.svg"
+  };
 
   /**
    * The only authentication manager. Registering the provider in a second place would give the
@@ -112,9 +119,15 @@ public class SecurityConfig {
   @Bean
   @Order(2)
   public SecurityFilterChain webSecurityFilterChain(
-      HttpSecurity http, AuthenticationManager authenticationManager, UserService userService)
+      HttpSecurity http,
+      AuthenticationManager authenticationManager,
+      UserService userService,
+      UserRepository userRepository)
       throws Exception {
     return http.authenticationManager(authenticationManager)
+        // Not a bean: Spring Boot would also run it for every request outside this chain.
+        .addFilterBefore(
+            new SessionRoleFilter(userRepository, STATIC_RESOURCES), AuthorizationFilter.class)
         .headers(SecurityConfig::securityHeaders)
         .formLogin(
             form ->
@@ -133,14 +146,9 @@ public class SecurityConfig {
                         HEALTH_ENDPOINT,
                         "/swagger-ui.html",
                         "/swagger-ui/**",
-                        "/v3/api-docs/**",
-                        "/css/**",
-                        "/js/**",
-                        "/fonts/**",
-                        "/img/**",
-                        "/webjars/**",
-                        "/favicon.ico",
-                        "/favicon.svg")
+                        "/v3/api-docs/**")
+                    .permitAll()
+                    .requestMatchers(STATIC_RESOURCES)
                     .permitAll()
                     .requestMatchers("/changes", "/changes/new", "/access-requests/**")
                     .hasAnyRole(RECORD_CREATORS)

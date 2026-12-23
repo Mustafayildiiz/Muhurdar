@@ -18,6 +18,7 @@ import com.muhurdar.repository.UserRepository;
 import com.muhurdar.repository.UserSpecifications;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +49,9 @@ public class UserAdminService {
   private static final String ACTIVE = "active";
   private static final String FULL_NAME = "fullName";
   private static final String MANAGER_ID = "managerId";
+  private static final String ROLES = "roles";
+  private static final Set<Role> APPROVER_ROLES =
+      Set.of(Role.MANAGER, Role.SYSTEM_OWNER, Role.SECURITY);
   private static final int MAX_PAGE_SIZE = 100;
   private static final Set<String> SORTABLE_FIELDS =
       Set.of("id", "username", FULL_NAME, "createdAt");
@@ -176,7 +180,7 @@ public class UserAdminService {
     created.put("username", user.getUsername());
     created.put(FULL_NAME, user.getFullName());
     created.put(MANAGER_ID, request.managerId());
-    created.put("roles", response.roles().stream().map(Role::name).toList());
+    created.put(ROLES, response.roles().stream().map(Role::name).toList());
     created.put("locale", user.getLocale());
     created.put(ACTIVE, active);
     auditService.record(AuditAction.USER_CREATED, ENTITY_TYPE, user.getId(), null, created);
@@ -190,10 +194,7 @@ public class UserAdminService {
     if (request.managerId() != null) {
       userRepository.lockManagerHierarchy();
     }
-    User user = userRepository.findByIdForUpdate(id).orElseThrow(UserAdminService::notFound);
-    if (user.isDemo()) {
-      throw new BusinessException(ErrorCode.DEMO_ACCOUNT_LOCKED);
-    }
+    User user = changeableUser(id);
 
     Map<String, Object> before = snapshot(user);
     if (request.managerId() != null) {
@@ -222,6 +223,64 @@ public class UserAdminService {
       user.setUpdatedAt(clock.instant());
     }
     return UserResponse.from(user);
+  }
+
+  /** Saves the details and the roles together: when one is rejected, neither is stored. */
+  @Transactional
+  public UserResponse update(Long id, UserUpdateRequest request, Set<Role> roles) {
+    update(id, request);
+    return changeRoles(id, roles);
+  }
+
+  /**
+   * Replaces the role list.
+   *
+   * @param roles the complete new list, at least one role
+   */
+  @Transactional
+  public UserResponse changeRoles(Long id, Set<Role> roles) {
+    currentUser.requireAnyRole(Role.ADMIN);
+    User user = changeableUser(id);
+    List<Role> before = UserResponse.from(user).roles();
+    if (!roles.equals(Set.copyOf(before))) {
+      if (addsApproverRole(before, roles) && id.equals(currentUser.require().getId())) {
+        throw new BusinessException(ErrorCode.ADMIN_SELF_APPROVER_ROLE);
+      }
+      user.setRoles(new HashSet<>(roleRepository.findByNameIn(roles)));
+      user.setUpdatedAt(clock.instant());
+      auditService.record(
+          AuditAction.ROLES_CHANGED,
+          ENTITY_TYPE,
+          id,
+          Map.of(ROLES, before.stream().map(Role::name).toList()),
+          Map.of(ROLES, roles.stream().sorted().map(Role::name).toList()));
+    }
+    return UserResponse.from(user);
+  }
+
+  private static boolean addsApproverRole(List<Role> before, Set<Role> after) {
+    return after.stream().anyMatch(role -> APPROVER_ROLES.contains(role) && !before.contains(role));
+  }
+
+  /** How many users hold each role, whether active or not. */
+  @Transactional(readOnly = true)
+  public Map<Role, Long> countByRole() {
+    currentUser.requireAnyRole(Role.ADMIN);
+    Map<Role, Long> counts = new EnumMap<>(Role.class);
+    for (Role role : Role.values()) {
+      counts.put(role, 0L);
+    }
+    userRepository.countUsersByRole().forEach(count -> counts.put(count.role(), count.users()));
+    return counts;
+  }
+
+  /** Locks the user for a change; demo accounts are shared and stay as they are. */
+  private User changeableUser(Long id) {
+    User user = userRepository.findByIdForUpdate(id).orElseThrow(UserAdminService::notFound);
+    if (user.isDemo()) {
+      throw new BusinessException(ErrorCode.DEMO_ACCOUNT_LOCKED);
+    }
+    return user;
   }
 
   private void changeActivity(User user, boolean active) {
