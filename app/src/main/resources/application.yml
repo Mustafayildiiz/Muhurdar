@@ -5,6 +5,10 @@ spring:
     basename: messages
     encoding: UTF-8
     fallback-to-system-locale: false
+  jackson:
+    deserialization:
+      # Lets a PATCH body tell a missing field (null) from an explicit null (empty Optional).
+      use-null-for-missing-reference-values: true
   jpa:
     open-in-view: false
     hibernate:

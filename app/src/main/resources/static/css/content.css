@@ -1,0 +1,226 @@
+/* Building blocks of the content pages: panels, filters, tables and forms.
+   Colours, type and Bootstrap components come from theme.css. */
+
+.md-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-5);
+}
+
+.md-panel {
+  padding: var(--md-space-4);
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-lg);
+  background-color: var(--md-bg-surface);
+}
+
+.md-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.md-page-header .md-page-note {
+  margin: var(--md-space-1) 0 0;
+}
+
+.md-alert-code {
+  margin-top: var(--md-space-1);
+  font-family: var(--md-font-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--md-space-1);
+  padding: 0;
+  color: var(--md-brand-primary-text);
+  font-size: 12px;
+  line-height: 18px;
+  list-style: none;
+}
+
+.md-breadcrumb li + li::before {
+  margin: 0 var(--md-space-1);
+  content: "›" / "";
+}
+
+.md-breadcrumb a {
+  color: inherit;
+}
+
+.md-breadcrumb a:not(:hover) {
+  text-decoration: none;
+}
+
+/* ---- Filters and lists ---- */
+
+.md-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--md-space-3);
+}
+
+.md-filters > div {
+  flex: 1 1 190px;
+  max-width: 280px;
+}
+
+@media (max-width: 575.98px) {
+  .md-filters > div {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+.md-table-panel {
+  overflow-x: auto;
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-lg);
+  background-color: var(--md-bg-surface);
+}
+
+.md-table {
+  margin: 0;
+}
+
+.md-table > tbody > tr > td {
+  padding-top: var(--md-space-3);
+  padding-bottom: var(--md-space-3);
+}
+
+.md-table > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+.md-table > thead > tr > th {
+  color: var(--md-text-secondary);
+}
+
+.md-table > thead > tr > th[aria-sort] {
+  color: var(--md-text-primary);
+}
+
+.md-table-detail {
+  display: block;
+  margin-top: var(--md-space-1);
+  color: var(--md-text-secondary);
+}
+
+.md-sorted,
+.md-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-space-1);
+}
+
+.md-state {
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.md-state-on {
+  color: var(--md-feedback-success-fg);
+}
+
+.md-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-space-1) var(--md-space-2);
+}
+
+.md-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md-space-3) var(--md-space-4);
+  padding: var(--md-space-3) var(--md-space-4);
+  border-top: 1px solid var(--md-border-default);
+}
+
+.md-pagination p {
+  margin: 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-pagination .pagination {
+  margin: 0;
+}
+
+.md-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--md-space-3);
+  padding: var(--md-space-7) var(--md-space-5);
+  text-align: center;
+}
+
+.md-empty p {
+  margin: 0;
+  color: var(--md-text-secondary);
+}
+
+.md-empty-icon {
+  --md-icon-size: 26px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--md-radius-pill);
+  background-color: var(--md-bg-muted);
+  color: var(--md-text-secondary);
+}
+
+/* ---- Forms ---- */
+
+.md-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-3);
+  max-width: 720px;
+}
+
+.md-form .form-text {
+  margin: var(--md-space-1) 0 0;
+}
+
+.md-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-2);
+  min-width: 0;
+}
+
+/* A legend lies outside the flex layout, so the gap does not reach it. */
+.md-form legend {
+  float: none;
+  margin-bottom: var(--md-space-2);
+}
+
+.md-form .form-check {
+  margin-bottom: 0;
+}
+
+/* Below a list of checkboxes the message has no invalid field right before it. */
+.md-form fieldset .invalid-feedback {
+  display: flex;
+  margin-top: 0;
+}
+
+.md-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--md-space-2);
+}

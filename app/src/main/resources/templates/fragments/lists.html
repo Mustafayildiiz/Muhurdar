@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Shown instead of a table when the filters match nothing. */-->
+<section th:fragment="empty-filtered(listUrl)" class="md-panel md-empty" data-testid="empty-state">
+  <span class="md-empty-icon">
+    <span class="md-icon md-icon-search" aria-hidden="true"></span>
+  </span>
+  <h2 class="md-section-title" th:text="#{filter.empty.title}"></h2>
+  <p th:text="#{filter.empty.text}"></p>
+  <a th:href="@{${listUrl}}" class="btn btn-outline" th:text="#{filter.clear}"
+     data-testid="btn-clear-filters"></a>
+</section>
+
+<!--/* pagination: PaginationView, summary: text such as "1–12 / 12". */-->
+<nav th:fragment="pagination(pagination, summary)" class="md-pagination"
+     th:aria-label="#{pagination.label}" data-testid="pagination">
+  <p th:text="${summary}" data-testid="pagination-summary"></p>
+  <ul class="pagination">
+    <li class="page-item" th:classappend="${pagination.previousUrl} ? '' : 'disabled'">
+      <a th:if="${pagination.previousUrl}" th:href="@{${pagination.previousUrl}}" class="page-link"
+         rel="prev" th:aria-label="#{pagination.previous}" data-testid="btn-page-prev">
+        <span class="md-icon md-icon-chevron-left" aria-hidden="true"></span>
+      </a>
+      <span th:unless="${pagination.previousUrl}" class="page-link" aria-hidden="true">
+        <span class="md-icon md-icon-chevron-left"></span>
+      </span>
+    </li>
+    <li th:each="link : ${pagination.pages}" class="page-item"
+        th:classappend="${link.current} ? 'active'">
+      <a th:href="@{${link.url}}" class="page-link" th:text="${link.number}"
+         th:aria-label="#{pagination.page(${link.number})}"
+         th:aria-current="${link.current} ? 'page'"
+         th:data-testid="${'btn-page-' + link.number}"></a>
+    </li>
+    <li class="page-item" th:classappend="${pagination.nextUrl} ? '' : 'disabled'">
+      <a th:if="${pagination.nextUrl}" th:href="@{${pagination.nextUrl}}" class="page-link"
+         rel="next" th:aria-label="#{pagination.next}" data-testid="btn-page-next">
+        <span class="md-icon md-icon-chevron-right" aria-hidden="true"></span>
+      </a>
+      <span th:unless="${pagination.nextUrl}" class="page-link" aria-hidden="true">
+        <span class="md-icon md-icon-chevron-right"></span>
+      </span>
+    </li>
+  </ul>
+</nav>
+</body>
+</html>

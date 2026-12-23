@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{users.title}, activeNav='users', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <h1 class="md-page-title" th:text="#{users.title}" data-testid="page-title"></h1>
+    <a th:if="${canManage}" th:href="@{/admin/users/new}" class="btn btn-primary"
+       data-testid="btn-new-user">
+      <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+      <span th:text="#{users.new}"></span>
+    </a>
+  </div>
+  <div class="md-stack">
+    <div th:if="${savedName}" class="alert alert-success md-alert" role="status"
+         data-testid="alert-user-saved">
+      <span class="md-icon md-icon-20 md-icon-check-circle" aria-hidden="true"></span>
+      <p th:text="#{users.saved(${savedName})}"></p>
+    </div>
+
+    <form method="get" th:action="@{/admin/users}" class="md-panel md-filters" role="search"
+          th:aria-label="#{filter.label}">
+      <div>
+        <label class="form-label" for="filter-text" th:text="#{users.filter.text}"></label>
+        <input id="filter-text" name="q" type="search" class="form-control" maxlength="120"
+               th:value="${filter.q}" data-testid="input-filter-text">
+      </div>
+      <div>
+        <label class="form-label" for="filter-role" th:text="#{users.filter.role}"></label>
+        <select id="filter-role" name="role" class="form-select" data-testid="select-filter-role">
+          <option value="" th:text="#{filter.all}"></option>
+          <option th:each="option : ${roleOptions}" th:value="${option.value}"
+                  th:text="#{${option.view.messageKey}}"
+                  th:selected="${option.value == filter.role}"></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-status" th:text="#{users.filter.status}"></label>
+        <select id="filter-status" name="active" class="form-select"
+                data-testid="select-filter-status">
+          <option value="" th:text="#{filter.all}"></option>
+          <option value="true" th:text="#{users.status.active}"
+                  th:selected="${filter.active == true}"></option>
+          <option value="false" th:text="#{users.status.passive}"
+                  th:selected="${filter.active == false}"></option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary" data-testid="btn-apply-filters">
+        <span class="md-icon md-icon-filter" aria-hidden="true"></span>
+        <span th:text="#{filter.apply}"></span>
+      </button>
+      <a th:if="${filtered and not #lists.isEmpty(rows)}" th:href="@{/admin/users}"
+         class="btn btn-link" th:text="#{filter.clear}" data-testid="btn-clear-filters"></a>
+    </form>
+
+    <!--/* th:replace runs before th:if, so the condition needs an element of its own. */-->
+    <th:block th:if="${#lists.isEmpty(rows)}">
+      <section th:replace="~{fragments/lists :: empty-filtered('/admin/users')}"></section>
+    </th:block>
+
+    <th:block th:unless="${#lists.isEmpty(rows)}">
+      <div class="md-table-panel">
+        <table class="table md-table" data-testid="tbl-users">
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="ascending">
+                <span class="md-sorted">
+                  <span th:text="#{users.column.name}"></span>
+                  <span class="md-icon md-icon-14 md-icon-arrow-up" aria-hidden="true"></span>
+                </span>
+              </th>
+              <th scope="col" class="d-none d-lg-table-cell" th:text="#{users.column.manager}"></th>
+              <th scope="col" th:text="#{users.column.roles}"></th>
+              <th scope="col" th:text="#{users.column.status}"></th>
+              <th th:if="${canManage}" scope="col" th:text="#{users.column.action}"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="row : ${rows}" th:data-testid="${'row-user-' + row.id}">
+              <td>
+                <span class="d-block" th:text="${row.fullName}"></span>
+                <span class="md-mono-small md-table-detail" th:text="${row.username}"></span>
+              </td>
+              <td class="d-none d-lg-table-cell"
+                  th:text="${row.managerName} ?: #{common.none}"></td>
+              <td>
+                <span class="md-role-list">
+                  <span th:each="role : ${row.roles}" class="md-role">
+                    <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + role.icon}"
+                          aria-hidden="true"></span>
+                    <span th:text="#{${role.messageKey}}"></span>
+                  </span>
+                </span>
+              </td>
+              <td>
+                <span th:if="${row.active}" class="md-state md-state-on">
+                  <span class="md-icon md-icon-16 md-icon-check-circle" aria-hidden="true"></span>
+                  <span th:text="#{users.status.active}"></span>
+                </span>
+                <span th:unless="${row.active}" class="md-state">
+                  <span class="md-icon md-icon-16 md-icon-ban" aria-hidden="true"></span>
+                  <span th:text="#{users.status.passive}"></span>
+                </span>
+              </td>
+              <td th:if="${canManage}">
+                <a th:href="@{/admin/users/{id}(id=${row.id})}" class="btn btn-outline"
+                   th:text="#{common.edit}" th:aria-label="#{users.edit_for(${row.fullName})}"
+                   th:data-testid="${'btn-edit-user-' + row.id}"></a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{users.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+    </th:block>
+  </div>
+</th:block>
+</body>
+</html>
