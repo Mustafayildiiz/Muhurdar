@@ -80,6 +80,12 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
   List<User> findByManagerId(Long managerId);
 
+  @Query(
+      "select u from User u join u.roles r"
+          + " where r.name = :role and u.active = true and u.id <> :userId"
+          + " order by u.fullName, u.username")
+  List<User> findOtherActiveUsersWithRole(@Param("role") Role role, @Param("userId") Long userId);
+
   /**
    * Active users with a role, the one with the fewest pending approval steps first; equal numbers
    * are ordered by username.

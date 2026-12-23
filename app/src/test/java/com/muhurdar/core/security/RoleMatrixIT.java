@@ -77,6 +77,7 @@ class RoleMatrixIT {
     "GET, /api/approvals/pending, " + APPROVERS,
     "GET, /api/delegations, " + APPROVERS,
     "POST, /api/delegations, " + APPROVERS,
+    "DELETE, /api/delegations/999, " + APPROVERS,
     "GET, /api/audit, " + OVERSIGHT,
     "GET, /api/reports/summary, " + OVERSIGHT,
     "GET, /api/reports/changes.csv, " + OVERSIGHT,

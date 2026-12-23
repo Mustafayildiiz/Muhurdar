@@ -4,6 +4,7 @@ import com.muhurdar.model.Delegation;
 import com.muhurdar.model.Role;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +23,27 @@ public interface DelegationRepository extends JpaRepository<Delegation, Long> {
 
   boolean existsByFromUserIdAndToUserIdAndRoleAndEndsAtLessThanEqual(
       Long fromUserId, Long toUserId, Role role, Instant now);
+
+  @EntityGraph(attributePaths = {"fromUser", "toUser"})
+  @Query(
+      "select d from Delegation d where d.fromUser.id = :userId or d.toUser.id = :userId"
+          + " order by d.startsAt desc, d.id desc")
+  List<Delegation> findGivenOrReceived(@Param("userId") Long userId);
+
+  /**
+   * Whether somebody already gave the role away for a part of the period, to whomever. A delegation
+   * that has ended does not count, and one may start at the moment another ends.
+   */
+  @Query(
+      "select count(d) > 0 from Delegation d"
+          + " where d.fromUser.id = :fromUserId and d.role = :role and d.endsAt > :now"
+          + " and d.startsAt < :endsAt and d.endsAt > :startsAt")
+  boolean existsOverlapping(
+      @Param("fromUserId") Long fromUserId,
+      @Param("role") Role role,
+      @Param("startsAt") Instant startsAt,
+      @Param("endsAt") Instant endsAt,
+      @Param("now") Instant now);
 
   List<Delegation> findByFromUserId(Long fromUserId);
 
