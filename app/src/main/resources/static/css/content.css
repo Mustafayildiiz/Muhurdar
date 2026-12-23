@@ -66,7 +66,7 @@
 }
 
 .md-filters > div {
-  flex: 1 1 190px;
+  flex: 1 1 160px;
   max-width: 280px;
 }
 
@@ -439,7 +439,8 @@
 }
 
 @media (max-width: 1199.98px) {
-  .md-columns > * {
+  .md-columns > :first-child,
+  .md-columns > aside {
     flex: 1 0 100%;
   }
 }
@@ -487,6 +488,7 @@
 }
 
 .md-record-type {
+  vertical-align: middle;
   color: var(--md-brand-primary-text);
 }
 
@@ -648,9 +650,10 @@
 
 /* ---- Toast ---- */
 
+/* At the bottom, because the actions of the page are at the top right. */
 .md-toast {
   position: fixed;
-  top: 80px;
+  bottom: var(--md-space-5);
   right: var(--md-space-5);
   z-index: 1090;
   display: flex;

@@ -145,7 +145,7 @@
           <tbody>
             <tr th:each="row : ${rows}" th:data-testid="${'row-change-' + row.change.id}">
               <td>
-                <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono-strong md-record-no"
+                <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono md-record-no"
                    th:text="${row.change.displayNo}"
                    th:data-testid="${'link-change-' + row.change.id}"></a>
               </td>

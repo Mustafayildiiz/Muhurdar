@@ -33,11 +33,16 @@
     });
   }
 
+  // The risk follows the system until the user picks a level.
+  var picked = risk.value !== '';
+  risk.addEventListener('change', function () {
+    picked = risk.value !== '';
+  });
   system.addEventListener('change', function () {
     applyFloor();
-    var floor = system.selectedOptions[0].getAttribute('data-risk');
-    if (floor && (risk.value === '' || risk.selectedOptions[0].disabled)) {
-      risk.value = floor;
+    if (!picked || risk.selectedOptions[0].disabled) {
+      risk.value = system.selectedOptions[0].getAttribute('data-risk') || '';
+      picked = false;
     }
   });
   applyFloor();
