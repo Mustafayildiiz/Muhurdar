@@ -809,6 +809,7 @@ small,
 
   gap: var(--md-space-1);
   margin-top: var(--md-space-1);
+  margin-bottom: 0;
   color: var(--md-danger-solid);
   font-size: 0.75rem;
   line-height: 1.125rem;

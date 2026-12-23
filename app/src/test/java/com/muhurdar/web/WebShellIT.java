@@ -3,6 +3,7 @@ package com.muhurdar.web;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.model.User;
@@ -36,6 +37,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class WebShellIT {
 
   private static final String PASSWORD = HttpTestClient.SEED_PASSWORD;
+  private static final Pattern NAV_LINK =
+      Pattern.compile("<a class=\"md-nav-link\" href=\"([^\"]+)\"");
   private static final Pattern NAV_ITEM = Pattern.compile("data-testid=\"(nav-[a-z]+)\"");
 
   @Container @ServiceConnection
@@ -70,6 +73,12 @@ class WebShellIT {
     List<String> expected = Pattern.compile(" ").splitAsStream(items).map("nav-"::concat).toList();
     assertEquals(
         expected, NAV_ITEM.matcher(home.body()).results().map(hit -> hit.group(1)).toList());
+    List<String> links = NAV_LINK.matcher(home.body()).results().map(hit -> hit.group(1)).toList();
+    assertEquals(expected.size(), links.size());
+    for (String link : links) {
+      // 404 until the page of the item exists, but never a page the role may not open.
+      assertNotEquals(403, client.get(link).statusCode(), link);
+    }
   }
 
   @Test
