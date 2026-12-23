@@ -111,6 +111,59 @@
   color: var(--md-text-secondary);
 }
 
+/* On phones every row is a card (docs/05); the headings stay available to screen readers. */
+@media (max-width: 575.98px) {
+  .md-table-panel {
+    overflow: visible;
+    border: 0;
+    background-color: transparent;
+  }
+
+  .md-table,
+  .md-table > tbody {
+    display: block;
+    background-color: transparent;
+  }
+
+  .md-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .md-table > tbody > tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--md-space-2);
+    padding: var(--md-space-3);
+    border: 1px solid var(--md-border-default);
+    border-radius: var(--md-radius-lg);
+    background-color: var(--md-bg-surface);
+  }
+
+  .md-table > tbody > tr + tr {
+    margin-top: var(--md-space-3);
+  }
+
+  .md-table > tbody > tr > td {
+    padding: 0;
+    border: 0;
+  }
+
+  .md-table > tbody > tr > td .btn {
+    width: 100%;
+  }
+
+  .md-table-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+}
+
 .md-sorted,
 .md-state {
   display: inline-flex;

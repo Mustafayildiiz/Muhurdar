@@ -78,7 +78,7 @@
           <tbody>
             <tr th:each="row : ${rows}" th:data-testid="${'row-user-' + row.id}">
               <td>
-                <span class="d-block" th:text="${row.fullName}"></span>
+                <span class="d-block md-table-title" th:text="${row.fullName}"></span>
                 <span class="md-mono-small md-table-detail" th:text="${row.username}"></span>
               </td>
               <td class="d-none d-lg-table-cell"
