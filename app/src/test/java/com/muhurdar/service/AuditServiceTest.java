@@ -101,6 +101,16 @@ class AuditServiceTest {
   }
 
   @Test
+  void recordUnauthenticatedHasNoActorAndNoSystemFlag() {
+    AuditLog saved =
+        auditService.recordUnauthenticated(
+            AuditAction.LOGIN_FAILED, "USER", 3L, null, Map.of("failedLoginCount", 1));
+
+    assertNull(saved.getActor());
+    assertEquals(Map.of("failedLoginCount", 1), saved.getNewValue());
+  }
+
+  @Test
   void searchRejectsRolesOtherThanSecurityAndAuditor() {
     for (Set<Role> roles :
         List.of(
