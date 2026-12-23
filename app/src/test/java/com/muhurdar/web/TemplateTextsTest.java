@@ -107,6 +107,9 @@ class TemplateTextsTest {
             ChangePageController.TEXTS)) {
       keys.addAll(texts.messageKeys());
     }
+    for (TimelineStep.State state : TimelineStep.State.values()) {
+      keys.add(state.getMessageKey());
+    }
     for (ChangeStatus status : ChangeStatus.values()) {
       keys.add(ChangeLabel.of(status).messageKey());
     }

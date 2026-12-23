@@ -5,6 +5,8 @@
 <th:block th:fragment="content">
   <div th:replace="~{fragments/alerts :: toast(#{changes.saved.title},
       ${savedChange} ? #{changes.saved.text(${savedChange})})}"></div>
+  <div th:replace="~{fragments/alerts :: toast(#{changes.submitted.title},
+      ${submittedChange} ? #{changes.submitted.text(${submittedChange})})}"></div>
 
   <div class="md-page-header md-record-header">
     <div>
@@ -33,11 +35,35 @@
         </span>
       </p>
     </div>
-    <a th:if="${canEdit}" th:href="@{/changes/{id}/edit(id=${change.id})}" class="btn btn-outline"
-       data-testid="btn-edit">
-      <span class="md-icon md-icon-pencil" aria-hidden="true"></span>
-      <span th:text="#{common.edit}"></span>
-    </a>
+    <div th:if="${canSubmit or canEdit}" class="md-page-actions">
+      <form th:if="${canSubmit}" method="post" th:action="@{/changes/{id}/submit(id=${change.id})}">
+        <input type="hidden" name="version" th:value="${change.version}">
+        <button type="submit" class="btn btn-primary" data-testid="btn-submit">
+          <span class="md-icon md-icon-arrow-right" aria-hidden="true"></span>
+          <span th:text="#{changes.submit}"></span>
+        </button>
+      </form>
+      <a th:if="${canEdit}" th:href="@{/changes/{id}/edit(id=${change.id})}"
+         class="btn btn-outline" data-testid="btn-edit">
+        <span class="md-icon md-icon-pencil" aria-hidden="true"></span>
+        <span th:text="#{common.edit}"></span>
+      </a>
+    </div>
+  </div>
+
+  <!--/* A second click finds the record already submitted: then the title must not deny that. */-->
+  <th:block th:if="${apiError}">
+    <div th:replace="~{fragments/alerts :: submit-error(
+        ${draft} ? #{alert.not_submitted} : #{alert.not_done}, ${apiError}, ${fieldErrors})}"></div>
+  </th:block>
+  <div th:if="${change.status.name() == 'PENDING_APPROVAL'
+           and change.requester.username == shell.username}"
+       class="alert alert-info md-alert" data-testid="alert-pending-locked">
+    <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
+    <div>
+      <p class="md-alert-title" th:text="#{changes.locked.title}"></p>
+      <p th:text="#{changes.locked.text}"></p>
+    </div>
   </div>
 
   <div class="md-columns">
@@ -115,8 +141,13 @@
     <aside class="md-panel md-panel-list" aria-labelledby="timeline-title"
            data-testid="card-timeline">
       <h2 class="md-section-title" id="timeline-title" th:text="#{changes.timeline}"></h2>
-      <p th:if="${#lists.isEmpty(change.approvalSteps)}" class="form-text"
-         th:text="#{changes.timeline.empty}" data-testid="empty-timeline"></p>
+      <p th:if="${#lists.isEmpty(steps)}" class="form-text" data-testid="empty-timeline"
+         th:text="${draft} ? #{error.approver_not_found} : #{changes.timeline.empty}"></p>
+      <th:block th:unless="${#lists.isEmpty(steps)}">
+        <p th:if="${draft}" class="form-text" th:text="#{changes.timeline.preview}"
+           data-testid="timeline-preview"></p>
+        <ol th:replace="~{fragments/timeline :: steps(${steps}, ${draft})}"></ol>
+      </th:block>
     </aside>
   </div>
 </th:block>

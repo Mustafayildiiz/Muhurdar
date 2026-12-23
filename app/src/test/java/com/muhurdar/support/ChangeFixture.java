@@ -36,6 +36,16 @@ public class ChangeFixture {
     return id;
   }
 
+  /** A draft with everything that R5 asks for. */
+  public Long completeSystemChange(String requester, String system, String riskLevel) {
+    Long id = systemChange(requester, system, "Bakım", "DRAFT", riskLevel, CREATED);
+    jdbcTemplate.update(
+        "UPDATE system_change_details SET steps = 'Yükselt', backout_plan = 'Yedekten dön',"
+            + " checklist = '[\"Yedek alındı\"]' WHERE change_id = ?",
+        id);
+    return id;
+  }
+
   public Long accessRequest(String requester, String targetUser, String permission) {
     Long id = change("ACCESS_REQUEST", requester, "Yetki talebi", "DRAFT", "HIGH", CREATED);
     jdbcTemplate.update(

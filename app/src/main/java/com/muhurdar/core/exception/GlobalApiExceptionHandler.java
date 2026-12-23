@@ -54,6 +54,18 @@ public class GlobalApiExceptionHandler {
         exception.getErrorCode(), exception.getArgs(), List.of(exception.getFieldError()), request);
   }
 
+  /** The contract lists fields only for {@code VALIDATION_FAILED}. */
+  @ExceptionHandler(MissingFieldsException.class)
+  public ResponseEntity<ProblemDetail> handleMissingFields(
+      MissingFieldsException exception, HttpServletRequest request) {
+    ErrorCode errorCode = exception.getErrorCode();
+    return build(
+        errorCode,
+        exception.getArgs(),
+        errorCode == ErrorCode.VALIDATION_FAILED ? exception.getFieldErrors() : List.of(),
+        request);
+  }
+
   @ExceptionHandler(BindException.class)
   public ResponseEntity<ProblemDetail> handleBind(
       BindException exception, HttpServletRequest request) {

@@ -5,10 +5,12 @@ import com.muhurdar.dto.ChangeFilter;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.SystemChangeRequest;
+import com.muhurdar.dto.VersionRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.RiskLevel;
 import com.muhurdar.service.ChangeService;
+import com.muhurdar.service.ChangeSubmissionService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
@@ -24,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Record REST endpoints: list, detail and the draft of a system change. */
+/** Record REST endpoints: list, detail, the draft of a system change and its submission. */
 @RestController
 @RequestMapping(ChangeController.PATH)
 public class ChangeController {
@@ -32,9 +34,11 @@ public class ChangeController {
   static final String PATH = "/api/changes";
 
   private final ChangeService changeService;
+  private final ChangeSubmissionService submissionService;
 
-  public ChangeController(ChangeService changeService) {
+  public ChangeController(ChangeService changeService, ChangeSubmissionService submissionService) {
     this.changeService = changeService;
+    this.submissionService = submissionService;
   }
 
   @GetMapping
@@ -65,5 +69,10 @@ public class ChangeController {
   @PutMapping("/{id}")
   public ChangeDetail update(@PathVariable Long id, @Valid @RequestBody SystemChangeRequest body) {
     return changeService.updateSystemChange(id, body);
+  }
+
+  @PostMapping("/{id}/submit")
+  public ChangeDetail submit(@PathVariable Long id, @Valid @RequestBody VersionRequest body) {
+    return submissionService.submit(id, body.version());
   }
 }

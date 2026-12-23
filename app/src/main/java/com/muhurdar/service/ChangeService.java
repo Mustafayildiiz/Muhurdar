@@ -48,7 +48,8 @@ import org.springframework.util.StringUtils;
 @Service
 public class ChangeService {
 
-  private static final String ENTITY_TYPE = "CHANGE";
+  static final String ENTITY_TYPE = "CHANGE";
+
   private static final String TITLE = "title";
   private static final String RISK_LEVEL = "riskLevel";
   private static final String RISK_FLOOR = "riskFloor";
@@ -135,11 +136,15 @@ public class ChangeService {
   @Transactional(readOnly = true)
   public ChangeDetail detail(Long id) {
     User user = currentUser.require();
-    Change change =
-        changeRepository
-            .findOne(visibleTo(user).and(ChangeSpecifications.hasId(id)))
-            .orElseThrow(ChangeService::notFound);
+    Change change = requireVisible(id, user);
     return toDetail(change, systemChangeRepository.findById(id).orElse(null), user);
+  }
+
+  /** The record, or {@code NOT_FOUND} when it does not exist or the user may not see it. */
+  Change requireVisible(Long id, User user) {
+    return changeRepository
+        .findOne(visibleTo(user).and(ChangeSpecifications.hasId(id)))
+        .orElseThrow(ChangeService::notFound);
   }
 
   /** Creates the draft of a system change. */
@@ -172,26 +177,14 @@ public class ChangeService {
   @Transactional
   public ChangeDetail updateSystemChange(Long id, SystemChangeRequest request) {
     User user = currentUser.require();
-    // Checked before the entity is loaded, so that the locking query below reads the newest row.
-    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
-      throw notFound();
-    }
-    Change change = changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);
-    if (!actionService.isRequester(change, user)) {
-      throw new BusinessException(ErrorCode.ACCESS_DENIED);
-    }
+    Change change = lockForRequester(id, user);
     if (change.getStatus() == ChangeStatus.PENDING_APPROVAL) {
       throw new BusinessException(ErrorCode.PENDING_EDIT_FORBIDDEN);
     }
     if (change.getStatus() != ChangeStatus.DRAFT || change.getType() != ChangeType.SYSTEM_CHANGE) {
       throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
     }
-    if (request.version() == null) {
-      throw new InvalidFieldException("version", "NOT_NULL");
-    }
-    if (!request.version().equals(change.getVersion())) {
-      throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
-    }
+    requireVersion(change, request.version());
     SystemChangeDetail detail =
         systemChangeRepository.findById(id).orElseThrow(ChangeService::notFound);
     Instant now = clock.instant();
@@ -207,6 +200,28 @@ public class ChangeService {
       auditService.record(AuditAction.CHANGE_UPDATED, ENTITY_TYPE, id, diff.oldValue(), changed);
     }
     return toDetail(change, detail, user);
+  }
+
+  /** Locks a record for an action that only its requester may take. */
+  Change lockForRequester(Long id, User user) {
+    // Checked before the entity is loaded, so that the locking query below reads the newest row.
+    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
+      throw notFound();
+    }
+    Change change = changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);
+    if (!actionService.isRequester(change, user)) {
+      throw new BusinessException(ErrorCode.ACCESS_DENIED);
+    }
+    return change;
+  }
+
+  static void requireVersion(Change change, Long version) {
+    if (version == null) {
+      throw new InvalidFieldException("version", "NOT_NULL");
+    }
+    if (!version.equals(change.getVersion())) {
+      throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+    }
   }
 
   /** SECURITY and AUDITOR see all records, ADMIN none, everyone else the ones they belong to. */

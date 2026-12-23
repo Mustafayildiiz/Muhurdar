@@ -154,7 +154,7 @@ class ChangeServiceTest {
     assertNull(created.systemChange().steps(), "blank text counts as missing");
     assertEquals(List.of("Yedek alındı"), created.systemChange().checklist());
     assertNull(created.accessRequest());
-    assertEquals(List.of(ChangeAction.EDIT), created.allowedActions());
+    assertEquals(List.of(ChangeAction.EDIT, ChangeAction.SUBMIT), created.allowedActions());
     assertEquals(OffsetDateTime.parse("2026-12-22T12:00:00+03:00"), created.createdAt());
     verify(auditService)
         .record(
@@ -315,7 +315,7 @@ class ChangeServiceTest {
   void otherRecordTypesAreNotEditedAsASystemChange() {
     change.setType(ChangeType.ACCESS_REQUEST);
 
-    assertEquals(List.of(), service.detail(ID).allowedActions());
+    assertEquals(List.of(ChangeAction.SUBMIT), service.detail(ID).allowedActions());
     assertRejected(
         ErrorCode.INVALID_STATE_TRANSITION,
         () -> service.updateSystemChange(ID, request(LOW_SYSTEM, "LOW")));

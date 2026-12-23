@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Approval steps in their order. steps: TimelineStep list, draft: whether the chain is only a
+     preview. */-->
+<ol th:fragment="steps(steps, draft)" class="md-timeline">
+  <li th:each="step : ${steps}" class="md-step" th:classappend="${step.state.style}"
+      th:aria-current="${step.state.name() == 'CURRENT'} ? 'step'"
+      th:data-testid="${'approval-step-' + step.order}">
+    <div class="md-step-rail" aria-hidden="true">
+      <span class="md-step-dot">
+        <span class="md-icon md-icon-16" th:classappend="${'md-icon-' + step.state.icon}"></span>
+      </span>
+    </div>
+    <div class="md-step-body">
+      <p class="md-step-head">
+        <span class="md-step-order" th:text="#{changes.step(${step.order})}"></span>
+        <span class="md-role">
+          <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + step.role.icon}"
+                aria-hidden="true"></span>
+          <span th:text="#{${step.role.messageKey}}"></span>
+        </span>
+        <span class="md-step-approver" th:text="${step.approver}"></span>
+      </p>
+      <p class="md-step-state" th:text="#{${step.state.messageKey}}"></p>
+      <th:block th:switch="${step.state.name()}"
+                th:with="time=${step.time} ? ${#temporals.format(step.time, #messages.msg('format.date_time'))}">
+        <p th:case="'WAITING'" class="md-step-note"
+           th:text="${draft and step.order == 1} ? #{changes.step.after_submit} : #{changes.step.after_previous}"></p>
+        <p th:case="'CURRENT'" th:if="${time}" class="md-step-note"
+           th:text="#{changes.step.since(${time})}"></p>
+        <p th:case="'VOID'" th:if="${time}" class="md-step-note"
+           th:text="#{changes.step.voided(${time})}"></p>
+        <p th:case="*" th:if="${time}" class="md-step-note" th:text="${time}"></p>
+      </th:block>
+    </div>
+  </li>
+</ol>
+</body>
+</html>

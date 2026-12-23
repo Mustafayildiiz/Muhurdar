@@ -9,6 +9,7 @@ import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.service.ChangeService;
+import com.muhurdar.service.ChangeSubmissionService;
 import com.muhurdar.service.TargetSystemService;
 import com.muhurdar.web.FormTexts.FieldText;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,6 +38,7 @@ public class ChangePageController {
   private static final int PAGE_SIZE = 20;
   private static final String FORM = "form";
   private static final String FILTER = "filter";
+  private static final String NOT_SUBMITTED = "notSubmitted";
   private static final String REDIRECT = "redirect:";
 
   private static final List<StatusOption> STATUS_OPTIONS =
@@ -55,15 +57,18 @@ public class ChangePageController {
 
   static final FormTexts TEXTS =
       new FormTexts(
-          Map.of(
-              "title", "changes.error.title",
-              "description", "changes.error.description",
-              "targetSystemId", "changes.error.system",
-              "steps", "changes.error.steps",
-              "backoutPlan", "changes.error.backout",
-              "checklist", "changes.error.checklist",
-              "plannedAt", "changes.error.planned",
-              "riskLevel", "risk.error"),
+          Map.ofEntries(
+              Map.entry("title", "changes.error.title"),
+              Map.entry("description", "changes.error.description"),
+              Map.entry("targetSystemId", "changes.error.system"),
+              Map.entry("steps", "changes.error.steps"),
+              Map.entry("steps.NOT_BLANK", "changes.error.steps_missing"),
+              Map.entry("backoutPlan", "changes.error.backout"),
+              Map.entry("backoutPlan.NOT_BLANK", "changes.error.backout_missing"),
+              Map.entry("checklist", "changes.error.checklist"),
+              Map.entry("checklist.NOT_EMPTY", "changes.error.checklist_missing"),
+              Map.entry("plannedAt", "changes.error.planned"),
+              Map.entry("riskLevel", "risk.error")),
           Map.of(
               ErrorCode.TARGET_SYSTEM_NOT_FOUND,
               new FieldText("targetSystemId", "changes.error.system"),
@@ -87,14 +92,17 @@ public class ChangePageController {
   }
 
   private final ChangeService changeService;
+  private final ChangeSubmissionService submissionService;
   private final TargetSystemService targetSystemService;
   private final FormHandler formHandler;
 
   public ChangePageController(
       ChangeService changeService,
+      ChangeSubmissionService submissionService,
       TargetSystemService targetSystemService,
       FormHandler formHandler) {
     this.changeService = changeService;
+    this.submissionService = submissionService;
     this.targetSystemService = targetSystemService;
     this.formHandler = formHandler;
   }
@@ -120,12 +128,26 @@ public class ChangePageController {
 
   @GetMapping("/{id}")
   public String detail(@PathVariable Long id, Model model) {
-    ChangeDetail change = changeService.detail(id);
-    model.addAttribute("change", change);
-    model.addAttribute("status", ChangeLabel.of(change.status()));
-    model.addAttribute("type", ChangeLabel.of(change.type()));
-    model.addAttribute("canEdit", change.allowedActions().contains(ChangeAction.EDIT));
-    return "changes/detail";
+    return detailView(model, id);
+  }
+
+  /** Reached by reloading or changing the language after a rejected submission. */
+  @GetMapping("/{id}/submit")
+  public String submitted(@PathVariable Long id) {
+    return REDIRECT + PATH + "/" + id;
+  }
+
+  @PostMapping("/{id}/submit")
+  public String submit(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    return formHandler
+        .submit(() -> submissionService.submit(id, version), TEXTS, model, response)
+        .map(change -> done(change, true, redirect))
+        .orElseGet(() -> detailView(model, id));
   }
 
   @GetMapping("/new")
@@ -136,6 +158,7 @@ public class ChangePageController {
   @PostMapping("/new")
   public String create(
       @ModelAttribute(FORM) SystemChangeForm bound,
+      @RequestParam(defaultValue = "false") boolean andSubmit,
       @RequestParam MultiValueMap<String, String> parameters,
       Model model,
       HttpServletResponse response,
@@ -143,9 +166,21 @@ public class ChangePageController {
     SystemChangeForm form = withChecklist(bound, parameters);
     SystemChangeRequest request = form.toRequest();
     return formHandler
-        .submit(() -> changeService.createSystemChange(request), TEXTS, model, response, request)
-        .map(change -> saved(change, redirect))
-        .orElseGet(() -> formView(model, form));
+        .submit(
+            () ->
+                andSubmit
+                    ? submissionService.createAndSubmit(request)
+                    : changeService.createSystemChange(request),
+            TEXTS,
+            model,
+            response,
+            request)
+        .map(change -> done(change, andSubmit, redirect))
+        .orElseGet(
+            () -> {
+              model.addAttribute(NOT_SUBMITTED, andSubmit);
+              return formView(model, form);
+            });
   }
 
   @GetMapping("/{id}/edit")
@@ -162,6 +197,7 @@ public class ChangePageController {
   public String update(
       @PathVariable Long id,
       @ModelAttribute(FORM) SystemChangeForm bound,
+      @RequestParam(defaultValue = "false") boolean andSubmit,
       @RequestParam MultiValueMap<String, String> parameters,
       Model model,
       HttpServletResponse response,
@@ -170,13 +206,21 @@ public class ChangePageController {
     SystemChangeRequest request = form.toRequest();
     return formHandler
         .submit(
-            () -> changeService.updateSystemChange(id, request), TEXTS, model, response, request)
-        .map(change -> saved(change, redirect))
+            () ->
+                andSubmit
+                    ? submissionService.updateAndSubmit(id, request)
+                    : changeService.updateSystemChange(id, request),
+            TEXTS,
+            model,
+            response,
+            request)
+        .map(change -> done(change, andSubmit, redirect))
         .orElseGet(
             () -> {
               // The form keeps the version it was opened with, so a second try cannot overwrite
               // an edit made meanwhile.
               model.addAttribute("change", changeService.detail(id));
+              model.addAttribute(NOT_SUBMITTED, andSubmit);
               return formView(model, form);
             });
   }
@@ -186,9 +230,24 @@ public class ChangePageController {
     return form.withChecklist(parameters.get("checklist"), parameters.get("checklistItem"));
   }
 
-  private static String saved(ChangeDetail change, RedirectAttributes redirect) {
-    redirect.addFlashAttribute("savedChange", change.displayNo());
+  private static String done(ChangeDetail change, boolean submitted, RedirectAttributes redirect) {
+    redirect.addFlashAttribute(submitted ? "submittedChange" : "savedChange", change.displayNo());
     return REDIRECT + PATH + "/" + change.id();
+  }
+
+  private String detailView(Model model, Long id) {
+    ChangeDetail change = changeService.detail(id);
+    boolean draft = change.status() == ChangeStatus.DRAFT;
+    model.addAttribute("change", change);
+    model.addAttribute("status", ChangeLabel.of(change.status()));
+    model.addAttribute("type", ChangeLabel.of(change.type()));
+    model.addAttribute("draft", draft);
+    model.addAttribute("canEdit", change.allowedActions().contains(ChangeAction.EDIT));
+    model.addAttribute("canSubmit", change.allowedActions().contains(ChangeAction.SUBMIT));
+    model.addAttribute(
+        "steps",
+        draft ? TimelineStep.preview(submissionService.previewChain(id)) : TimelineStep.of(change));
+    return "changes/detail";
   }
 
   private String formView(Model model, SystemChangeForm form) {

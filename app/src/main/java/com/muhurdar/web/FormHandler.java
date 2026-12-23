@@ -4,12 +4,13 @@ import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.exception.FieldValidationError;
 import com.muhurdar.core.exception.InvalidFieldException;
+import com.muhurdar.core.exception.MissingFieldsException;
 import com.muhurdar.core.exception.WebErrorMessageHelper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,7 +49,7 @@ public class FormHandler {
       Model model,
       HttpServletResponse response,
       Object... inputs) {
-    Map<String, String> fieldErrors = new HashMap<>();
+    Map<String, String> fieldErrors = new LinkedHashMap<>();
     List<String> invalidFields =
         Arrays.stream(inputs)
             .flatMap(input -> validator.validate(input).stream())
@@ -83,6 +84,12 @@ public class FormHandler {
     if (exception instanceof InvalidFieldException invalid) {
       FieldValidationError error = invalid.getFieldError();
       fieldErrors.put(error.field(), texts.of(error.field(), error.code()));
+      return;
+    }
+    if (exception instanceof MissingFieldsException missing) {
+      missing
+          .getFieldErrors()
+          .forEach(error -> fieldErrors.put(error.field(), texts.of(error.field(), error.code())));
       return;
     }
     FormTexts.FieldText text = texts.rules().get(exception.getErrorCode());

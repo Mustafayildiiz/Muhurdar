@@ -21,9 +21,18 @@ public final class HtmlPage {
 
   /** The table row that carries the test id. */
   public static String row(String page, String testId) {
-    int from = page.indexOf("data-testid=\"" + testId + "\"");
-    assertTrue(from >= 0, testId);
-    return page.substring(from, page.indexOf("</tr>", from));
+    return element(page, testId, "</tr>");
+  }
+
+  /** The list item that carries the test id. */
+  public static String item(String page, String testId) {
+    return element(page, testId, "</li>");
+  }
+
+  private static String element(String page, String testId, String endTag) {
+    String start = tag(page, testId);
+    int from = page.indexOf(start);
+    return page.substring(from, page.indexOf(endTag, from));
   }
 
   public static boolean has(String page, String testId) {
