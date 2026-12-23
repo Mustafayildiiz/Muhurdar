@@ -174,7 +174,7 @@ class DelegationPagesIT {
     HttpResponse<String> cancelled = post(PATH + "/" + id + "/end", "");
     assertTrue(location(cancelled).endsWith(PATH), cancelled.body());
     String after = page();
-    assertTrue(after.contains(">Burak Demir artık sizin yerinize karar veremez.<"));
+    assertTrue(after.contains(">Burak Demir kişisine verdiğiniz bu vekâlet artık geçerli değil.<"));
     assertTrue(after.contains(">Gelecek (0)<"));
     assertFalse(has(page(), "toast-success"), "said once");
   }

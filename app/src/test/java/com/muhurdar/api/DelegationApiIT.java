@@ -175,10 +175,7 @@ class DelegationApiIT {
   void delegateDecidesUntilTheDelegationIsEnded() throws Exception {
     final Long whileActive = atSecurityStep("emp1");
     final Long afterwards = atSecurityStep("emp1");
-    // Both steps wait for sec1, whatever the workload rule picked.
-    jdbcTemplate.update(
-        "UPDATE approval_steps SET approver_id = (SELECT id FROM users WHERE username = 'sec1')"
-            + " WHERE required_role = 'SECURITY'");
+    securityStepsWaitFor("sec1");
     assertRejected(403, "DELEGATION_EXPIRED", approve(whileActive, "sec2"));
 
     long id = created(create("sec1", "sec2", "SECURITY", now, now.plusDays(3))).get("id").asLong();
@@ -192,6 +189,19 @@ class DelegationApiIT {
     assertEquals("expired", list("sec1", "?scope=given").get(0).get("status").asString());
     assertEquals(200, approve(afterwards, "sec1").statusCode(), "the approver still decides");
     assertEquals(List.of("DELEGATION_CREATED sec1", "DELEGATION_ENDED sec1"), auditEvents());
+  }
+
+  /** From sec2 to sec1, because the expired delegation of the seed runs the other way. */
+  @Test
+  @Tag("R2")
+  void delegateDecidesNothingBeforeTheDelegationStarts() throws Exception {
+    Long id = atSecurityStep("emp1");
+    securityStepsWaitFor("sec2");
+    created(create("sec2", "sec1", "SECURITY", now.plusDays(1), now.plusDays(3)));
+
+    assertRejected(403, "NOT_STEP_APPROVER", approve(id, "sec1"));
+    assertEquals(Set.of(), inboxIds("sec1"));
+    assertEquals(200, approve(id, "sec2").statusCode());
   }
 
   @Test
@@ -296,6 +306,14 @@ class DelegationApiIT {
     assertEquals(200, approve(id, "mgr1").statusCode());
     assertEquals(200, approve(id, "owner1").statusCode());
     return id;
+  }
+
+  /** Whomever the workload rule has picked. */
+  private void securityStepsWaitFor(String username) {
+    jdbcTemplate.update(
+        "UPDATE approval_steps SET approver_id = (SELECT id FROM users WHERE username = ?)"
+            + " WHERE required_role = 'SECURITY'",
+        username);
   }
 
   private Long submitted(String requester, String system, String risk) throws Exception {
