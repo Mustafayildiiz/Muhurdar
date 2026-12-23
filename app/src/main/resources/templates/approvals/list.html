@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{approvals.title}, activeNav='approvals', content=~{::content})}">
+<body>
+<th:block th:fragment="content"
+          th:with="empty=${#lists.isEmpty(ownRows) and #lists.isEmpty(delegatedRows)}">
+  <th:block th:replace="~{fragments/decision :: toasts}"></th:block>
+  <div class="md-page-header">
+    <h1 class="md-page-title" th:text="#{approvals.title}" data-testid="page-title"></h1>
+  </div>
+  <div class="md-stack">
+    <!--/* The dialog of a refused rejection shows its error itself. */-->
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done}, ${rejection} ? null : ${apiError})}"></div>
+
+    <section th:if="${empty}" class="md-panel md-empty" data-testid="empty-state">
+      <span class="md-empty-icon">
+        <span class="md-icon md-icon-inbox" aria-hidden="true"></span>
+      </span>
+      <h2 class="md-section-title" th:text="#{approvals.empty.title}"></h2>
+      <p th:text="#{approvals.empty.text}"></p>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(ownRows)}" class="md-panel md-panel-list"
+             aria-labelledby="approvals-own">
+      <h2 class="md-section-title" id="approvals-own"
+          th:text="${complete} ? #{approvals.own.count(${ownRows.size()})} : #{approvals.own}"></h2>
+      <div th:replace="~{approvals/list :: rows(${ownRows}, 'tbl-approvals')}"></div>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(delegatedRows)}" class="md-panel md-panel-list"
+             aria-labelledby="approvals-delegated">
+      <h2 class="md-section-title" id="approvals-delegated"
+          th:with="heading=${complete} ? #{approvals.delegated.count(${delegatedRows.size()})} : #{approvals.delegated}"
+          th:text="${onlyDelegator} ? #{approvals.delegated.for(${heading}, ${onlyDelegator})} : ${heading}"></h2>
+      <div th:replace="~{approvals/list :: rows(${delegatedRows}, 'tbl-approvals-delegated')}"></div>
+    </section>
+
+    <th:block th:unless="${complete}">
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{changes.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+    </th:block>
+  </div>
+  <th:block th:unless="${empty}">
+    <th:block th:replace="~{fragments/decision :: dialogs('/approvals')}"></th:block>
+  </th:block>
+</th:block>
+
+<div th:fragment="rows(rows, testId)" class="md-table-scroll">
+  <table class="table md-table md-approvals" th:data-testid="${testId}">
+    <thead>
+      <tr>
+        <th scope="col" th:text="#{approvals.column.record}"></th>
+        <th scope="col" th:text="#{changes.column.title}"></th>
+        <th scope="col" th:text="#{risk.label}"></th>
+        <th scope="col" class="d-none d-lg-table-cell" aria-sort="ascending">
+          <span class="md-sorted">
+            <span th:text="#{approvals.column.waiting}"></span>
+            <span class="md-icon md-icon-14 md-icon-arrow-up" aria-hidden="true"></span>
+          </span>
+        </th>
+        <th scope="col" th:text="#{approvals.column.action}"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}" th:data-testid="${'row-approval-' + row.change.id}">
+        <td>
+          <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono md-record-no"
+             th:text="${row.change.displayNo}"
+             th:data-testid="${'link-approval-' + row.change.id}"></a>
+        </td>
+        <td>
+          <span class="md-table-title md-record-title" th:text="${row.change.title}"></span>
+          <span class="form-text md-table-detail">
+            <span class="d-none d-sm-inline"
+                  th:text="#{${row.type.messageKey}} + ' · '"></span><span
+                  th:text="#{approvals.requester(${row.change.requester.fullName})}"></span>
+          </span>
+          <!--/* Wide screens name a single delegator in the heading only. */-->
+          <strong th:if="${row.delegator}" class="form-text md-table-detail"
+                  th:classappend="${onlyDelegator} ? 'd-sm-none'"
+                  th:text="#{approvals.delegated.for(#{approvals.delegated}, ${row.delegator})}"></strong>
+        </td>
+        <td>
+          <th:block th:replace="~{fragments/risk :: badge(${row.change.riskLevel})}"></th:block>
+        </td>
+        <!--/* A pending record changes only when a step is decided, so this is when it came. */-->
+        <td class="d-none d-lg-table-cell">
+          <time th:replace="~{fragments/change :: date-time(${row.change.updatedAt})}"></time>
+        </td>
+        <td>
+          <div class="md-row-actions">
+            <th:block th:replace="~{fragments/decision :: buttons(${row.target},
+                ${'-' + row.change.id}, false)}"></th:block>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

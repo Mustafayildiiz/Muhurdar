@@ -54,8 +54,12 @@ public enum NavigationItem {
   static List<NavigationItem> visibleTo(Collection<Role> userRoles, boolean administration) {
     return Arrays.stream(values())
         .filter(item -> item.administration == administration)
-        .filter(item -> userRoles.stream().anyMatch(item.roles::contains))
+        .filter(item -> item.isVisibleTo(userRoles))
         .toList();
+  }
+
+  boolean isVisibleTo(Collection<Role> userRoles) {
+    return userRoles.stream().anyMatch(roles::contains);
   }
 
   public String getSlug() {

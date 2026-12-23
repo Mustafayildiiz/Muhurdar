@@ -27,7 +27,7 @@
   <div class="md-columns">
     <form method="post" class="md-stack" data-change-form
           th:action="${change} ? @{/changes/{id}/edit(id=${change.id})} : @{/changes/new}">
-      <div th:replace="~{fragments/alerts :: api-error(${notSubmitted} ? null : ${apiError})}"></div>
+      <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${notSubmitted} ? null : ${apiError})}"></div>
       <input th:if="${form.version != null}" type="hidden" name="version" th:value="${form.version}">
 
       <div class="md-panel md-form">

@@ -16,7 +16,7 @@
     </div>
   </div>
   <div class="md-stack">
-    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${apiError})}"></div>
 
     <form method="post" class="md-panel md-form" th:action="@{/admin/systems/new}">
       <h2 class="md-section-title" th:text="#{systems.form.section}"></h2>

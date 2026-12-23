@@ -223,6 +223,10 @@
   content: '';
 }
 
+.md-nav-count {
+  margin-left: auto;
+}
+
 .md-sidebar-toggle {
   display: none;
   align-items: center;
@@ -286,6 +290,12 @@
     justify-content: center;
     width: 40px;
     padding: var(--md-space-2);
+  }
+
+  [data-sidebar='collapsed'] .md-nav-count {
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 
   /* Text stays available to screen readers; sighted users get the tooltip. */

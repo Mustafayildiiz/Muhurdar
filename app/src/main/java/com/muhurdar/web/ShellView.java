@@ -3,23 +3,29 @@ package com.muhurdar.web;
 import com.muhurdar.dto.UserProfileResponse;
 import java.util.List;
 
-/** What the application shell (side menu and top bar) shows about the signed-in user. */
+/**
+ * What the application shell (side menu and top bar) shows about the signed-in user.
+ *
+ * @param pendingApprovals number of records that wait for a decision of the user
+ */
 public record ShellView(
     String username,
     String fullName,
     String initials,
     List<RoleView> roles,
     List<NavigationItem> mainItems,
-    List<NavigationItem> administrationItems) {
+    List<NavigationItem> administrationItems,
+    long pendingApprovals) {
 
-  static ShellView of(UserProfileResponse profile) {
+  static ShellView of(UserProfileResponse profile, long pendingApprovals) {
     return new ShellView(
         profile.username(),
         profile.fullName(),
         initials(profile.fullName()),
         profile.roles().stream().map(RoleView::of).toList(),
         NavigationItem.visibleTo(profile.roles(), false),
-        NavigationItem.visibleTo(profile.roles(), true));
+        NavigationItem.visibleTo(profile.roles(), true),
+        pendingApprovals);
   }
 
   /** Whether the record list is open to the user, and with it the search of the top bar. */

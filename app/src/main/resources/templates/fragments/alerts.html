@@ -2,11 +2,11 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/* Error of a business rule or of the validation: title, user message and error code. */-->
-<div th:fragment="api-error(error)" th:if="${error}" class="alert alert-danger md-alert" role="alert"
+<div th:fragment="api-error(title, error)" th:if="${error}" class="alert alert-danger md-alert" role="alert"
      data-testid="alert-api-error">
   <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
   <div>
-    <p class="md-alert-title" th:text="#{alert.not_saved}"></p>
+    <p class="md-alert-title" th:text="${title}"></p>
     <p th:text="${error.message}"></p>
     <p class="md-alert-code" th:text="${error.code}" data-testid="error-code"></p>
   </div>

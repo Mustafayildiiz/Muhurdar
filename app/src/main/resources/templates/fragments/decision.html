@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Opens the dialogs below for a record. target: DecisionTarget, testIdSuffix: end of the test
+     ids where a page has several records, icons: whether the buttons have icons. */-->
+<th:block th:fragment="buttons(target, testIdSuffix, icons)">
+  <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-approve"
+          th:data-decision-action="@{${target.path + '/approve'}}"
+          th:data-decision-version="${target.version}"
+          th:data-decision-text="${target.nextRole != null}
+              ? #{approvals.approve.next(${target.displayNo}, ${target.title}, #{${target.nextRole?.messageKey}})}
+              : #{approvals.approve.last(${target.displayNo}, ${target.title})}"
+          th:data-testid="${'btn-approve' + testIdSuffix}">
+    <span th:if="${icons}" class="md-icon md-icon-check" aria-hidden="true"></span>
+    <span th:text="#{approvals.approve}"></span>
+    <span class="visually-hidden" th:text="${target.displayNo}"></span>
+  </button>
+  <button type="button" class="btn btn-outline" data-bs-toggle="modal" data-bs-target="#modal-reject"
+          th:data-decision-action="@{${target.path + '/reject'}}"
+          th:data-decision-version="${target.version}"
+          th:data-decision-text="#{approvals.reject.record(${target.displayNo}, ${target.title})}"
+          th:data-testid="${'btn-reject' + testIdSuffix}">
+    <span th:if="${icons}" class="md-icon md-icon-x" aria-hidden="true"></span>
+    <span th:text="#{approvals.reject}"></span>
+    <span class="visually-hidden" th:text="${target.displayNo}"></span>
+  </button>
+</th:block>
+
+<!--/* The two dialogs of a page; js/decision.js fills them from the button that opens them. path:
+     address of the page, below which its records take decisions. */-->
+<th:block th:fragment="dialogs(path)">
+  <div class="modal fade" id="modal-approve" tabindex="-1" aria-labelledby="modal-approve-title"
+       aria-hidden="true" data-decision-dialog data-testid="modal-approve">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" method="post" th:action="@{${path}}">
+        <header th:replace="~{fragments/decision :: dialog-header('modal-approve-title', #{approvals.approve.title})}"></header>
+        <div class="modal-body">
+          <p class="md-modal-text" data-decision-text></p>
+          <label class="form-label" for="approve-comment" th:text="#{approvals.comment}"></label>
+          <textarea id="approve-comment" name="comment" class="form-control" rows="4" maxlength="1000"
+                    th:placeholder="#{approvals.comment.placeholder}"
+                    aria-describedby="approve-comment-hint"
+                    data-testid="textarea-approve-comment"></textarea>
+          <p class="form-text" id="approve-comment-hint" th:text="#{approvals.comment.hint}"></p>
+          <input type="hidden" name="version">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                  th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+          <button type="submit" class="btn btn-primary" th:text="#{approvals.approve}"
+                  data-testid="btn-approve-confirm"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!--/* A refused rejection opens again with its input. */-->
+  <div class="modal fade" id="modal-reject" tabindex="-1" aria-labelledby="modal-reject-title"
+       aria-hidden="true" data-decision-dialog th:data-decision-open="${rejection} ? 'true'"
+       data-testid="modal-reject" th:with="error=${rejection} ? ${fieldErrors['comment']}">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" method="post"
+            th:action="@{${rejection == null ? path : path + '/' + rejection.id + '/reject'}}">
+        <header th:replace="~{fragments/decision :: dialog-header('modal-reject-title', #{approvals.reject.title})}"></header>
+        <div class="modal-body">
+          <p class="md-modal-text" th:text="#{approvals.reject.text}" data-decision-text></p>
+          <label th:replace="~{fragments/forms :: label('reject-reason', #{approvals.reason})}"></label>
+          <textarea id="reject-reason" name="comment" class="form-control" rows="4" maxlength="1000"
+                    th:classappend="${error} ? 'is-invalid'" th:text="${rejection?.comment}"
+                    aria-required="true" th:aria-invalid="${error} ? 'true'"
+                    aria-describedby="reject-reason-error"
+                    data-testid="input-reject-reason"></textarea>
+          <p th:replace="~{fragments/forms :: error('reject-reason', ${error})}"></p>
+          <input type="hidden" name="version" th:value="${rejection?.version}">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                  th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+          <button type="submit" class="btn btn-danger" th:text="#{approvals.reject}"
+                  data-testid="btn-reject-confirm"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
+  <script th:src="@{/js/decision.js}" defer></script>
+</th:block>
+
+<header th:fragment="dialog-header(titleId, title)" class="modal-header">
+  <h2 class="modal-title" th:id="${titleId}" th:text="${title}"></h2>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" th:aria-label="#{common.close}"
+          data-testid="btn-modal-close"></button>
+</header>
+
+<!--/* Confirm a decision after the redirect. */-->
+<th:block th:fragment="toasts">
+  <div th:replace="~{fragments/alerts :: toast(#{approvals.approved.title},
+      ${approvedChange} ? #{approvals.approved.text(${approvedChange})})}"></div>
+  <div th:replace="~{fragments/alerts :: toast(#{approvals.rejected.title},
+      ${rejectedChange} ? #{approvals.rejected.text(${rejectedChange})})}"></div>
+</th:block>
+</body>
+</html>

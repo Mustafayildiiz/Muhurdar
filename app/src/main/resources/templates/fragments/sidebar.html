@@ -45,6 +45,11 @@
    th:aria-current="${item.slug == activeNav ? 'page' : null}">
   <span class="md-icon md-icon-18" th:classappend="${'md-icon-' + item.icon}" aria-hidden="true"></span>
   <span class="md-nav-text" th:text="#{${item.messageKey}}"></span>
+  <th:block th:if="${item.slug == 'approvals' and shell.pendingApprovals > 0}">
+    <span class="badge badge-count md-nav-count" aria-hidden="true" th:text="${shell.pendingApprovals}"
+          data-testid="badge-approvals"></span>
+    <span class="visually-hidden" th:text="#{nav.approvals.pending(${shell.pendingApprovals})}"></span>
+  </th:block>
 </a>
 
 </body>

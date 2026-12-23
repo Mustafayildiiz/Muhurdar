@@ -21,7 +21,7 @@
     </div>
   </div>
   <div class="md-stack">
-    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${apiError})}"></div>
     <div th:if="${locked}" class="alert alert-info md-alert" data-testid="alert-demo-locked">
       <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
       <div>
