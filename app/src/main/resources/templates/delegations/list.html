@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{delegations.title}, activeNav='delegations', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div th:replace="~{fragments/alerts :: toast(#{delegations.created.title},
+      ${createdFor} ? #{delegations.created.text(${createdFor})})}"></div>
+  <div th:replace="~{fragments/alerts :: toast(#{delegations.ended.title},
+      ${endedFor} ? #{delegations.ended.text(${endedFor})})}"></div>
+  <div class="md-page-header">
+    <div>
+      <h1 class="md-page-title" th:text="#{delegations.title}" data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{delegations.intro}"></p>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal"
+            data-bs-target="#modal-delegation" th:text="#{delegations.new}"
+            data-testid="btn-new-delegation"></button>
+  </div>
+  <div class="md-stack">
+    <!--/* The dialog of a refused delegation shows its errors itself. */-->
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done}, ${refused} ? null : ${apiError})}"></div>
+    <section th:replace="~{delegations/list :: group('active', #{delegations.active(${active.size()})},
+        #{delegations.active.empty}, ${active}, #{delegations.end_now})}"></section>
+    <section th:replace="~{delegations/list :: group('future', #{delegations.upcoming(${upcoming.size()})},
+        #{delegations.upcoming.empty}, ${upcoming}, #{delegations.cancel})}"></section>
+    <section th:replace="~{delegations/list :: group('expired', #{delegations.expired(${expired.size()})},
+        #{delegations.expired.empty}, ${expired}, null)}"></section>
+  </div>
+  <div th:replace="~{delegations/list :: new-delegation}"></div>
+</th:block>
+
+<!--/* endText: text of the button that ends a delegation the user gave; null where none is left. */-->
+<section th:fragment="group(name, title, emptyText, rows, endText)" class="md-panel md-panel-list"
+         th:aria-labelledby="${'delegations-' + name}">
+  <h2 class="md-section-title" th:id="${'delegations-' + name}" th:text="${title}"></h2>
+  <p th:if="${#lists.isEmpty(rows)}" class="form-text m-0" th:text="${emptyText}"></p>
+  <div th:unless="${#lists.isEmpty(rows)}" class="md-table-scroll">
+    <table class="table md-table md-delegations" th:data-testid="${'tbl-delegations-' + name}">
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{delegations.column.direction}"></th>
+          <th scope="col" th:text="#{delegations.column.person}"></th>
+          <th scope="col" th:text="#{delegations.column.role}"></th>
+          <th scope="col" th:text="#{delegations.start}"></th>
+          <th scope="col" th:text="#{delegations.end}"></th>
+          <th scope="col" th:text="#{delegations.column.action}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${rows}" th:data-testid="${'row-delegation-' + row.delegation.id}"
+            th:with="given=${row.delegation.fromUser.username == shell.username},
+                person=${given ? row.delegation.toUser.fullName : row.delegation.fromUser.fullName}">
+          <td th:text="${given} ? #{delegations.given} : #{delegations.received}"></td>
+          <td class="md-table-title" th:text="${person}"></td>
+          <td>
+            <span class="md-role">
+              <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + row.role.icon}"
+                    aria-hidden="true"></span>
+              <span th:text="#{${row.role.messageKey}}"></span>
+            </span>
+          </td>
+          <td>
+            <span class="form-text d-sm-none" th:text="#{delegations.start}"></span>
+            <time th:replace="~{fragments/change :: date-time(${row.delegation.startsAt})}"></time>
+          </td>
+          <td>
+            <span class="form-text d-sm-none" th:text="#{delegations.end}"></span>
+            <time th:replace="~{fragments/change :: date-time(${row.delegation.endsAt})}"></time>
+          </td>
+          <td th:classappend="${given and endText != null} ? '' : 'd-none d-sm-table-cell'">
+            <form th:if="${given and endText != null}" method="post"
+                  th:action="@{/delegations/{id}/end(id=${row.delegation.id})}">
+              <button type="submit" class="btn btn-outline"
+                      th:data-testid="${'btn-cancel-delegation-' + row.delegation.id}">
+                <span th:text="${endText}"></span>
+                <span class="visually-hidden" th:text="${person}"></span>
+              </button>
+            </form>
+            <span th:unless="${given and endText != null}" th:text="#{common.none}"></span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!--/* A refused delegation opens the dialog again with its input. */-->
+<div th:fragment="new-delegation" class="modal fade" id="modal-delegation" tabindex="-1"
+     aria-labelledby="modal-delegation-title" aria-hidden="true"
+     th:data-dialog-open="${refused} ? 'true'" data-testid="modal-delegation"
+     th:with="onlyRole=${roleOptions.size() == 1 ? roleOptions[0] : null}">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/delegations}">
+      <header th:replace="~{fragments/decision :: dialog-header('modal-delegation-title', #{delegations.new})}"></header>
+      <div class="modal-body md-form">
+        <input th:if="${onlyRole}" type="hidden" name="role" th:value="${onlyRole.value}">
+        <div th:unless="${onlyRole}" th:with="error=${fieldErrors['role']}">
+          <label th:replace="~{fragments/forms :: label('delegation-role', #{delegations.role})}"></label>
+          <select id="delegation-role" name="role" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'delegation-role-error'"
+                  required data-testid="select-delegation-role">
+            <option th:each="option : ${roleOptions}" th:value="${option.value}"
+                    th:text="#{${option.view.messageKey}}"
+                    th:selected="${option.value == form.role}"></option>
+          </select>
+          <p th:replace="~{fragments/forms :: error('delegation-role', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['toUserId']},
+                nobody=${onlyRole != null and onlyRole.delegates.isEmpty()}">
+          <label th:replace="~{fragments/forms :: label('delegation-delegate',
+              ${onlyRole} ? #{delegations.delegate.same_role(#{${onlyRole?.view?.messageKey}})} : #{delegations.delegate})}"></label>
+          <select id="delegation-delegate" name="toUserId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${(error != null ? 'delegation-delegate-error ' : '')
+                      + (nobody ? 'delegation-delegate-hint' : '')}"
+                  required data-testid="user-picker-delegate">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:if="${onlyRole}">
+              <option th:each="user : ${onlyRole.delegates}" th:value="${user.id}"
+                      th:text="${user.fullName + ' (' + user.username + ')'}"
+                      th:selected="${user.id == form.toUserId}"></option>
+            </th:block>
+            <th:block th:unless="${onlyRole}">
+              <optgroup th:each="option : ${roleOptions}" th:label="#{${option.view.messageKey}}"
+                        th:data-role="${option.value}">
+                <option th:each="user : ${option.delegates}" th:value="${user.id}"
+                        th:text="${user.fullName + ' (' + user.username + ')'}"
+                        th:selected="${option.value == form.role and user.id == form.toUserId}"></option>
+              </optgroup>
+            </th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('delegation-delegate', ${error})}"></p>
+          <p th:if="${nobody}" id="delegation-delegate-hint" class="form-text"
+             th:text="#{delegations.delegate.none}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['startsAt']}">
+          <label th:replace="~{fragments/forms :: label('delegation-start', #{delegations.start})}"></label>
+          <input id="delegation-start" name="startsAt" type="datetime-local" class="form-control"
+                 max="9999-12-31T23:59" th:value="${form.startsAt}"
+                 th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'delegation-start-error'"
+                 required data-testid="input-delegation-start">
+          <p th:replace="~{fragments/forms :: error('delegation-start', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['endsAt']}">
+          <label th:replace="~{fragments/forms :: label('delegation-end', #{delegations.end})}"></label>
+          <input id="delegation-end" name="endsAt" type="datetime-local" class="form-control"
+                 max="9999-12-31T23:59" th:value="${form.endsAt}"
+                 th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'delegation-end-error' : 'delegation-end-hint'"
+                 required data-testid="input-delegation-end">
+          <p th:replace="~{fragments/forms :: error('delegation-end', ${error})}"></p>
+          <p th:unless="${error}" id="delegation-end-hint" class="form-text"
+             th:text="#{delegations.end.hint}"></p>
+        </div>
+
+        <div class="alert alert-info md-alert">
+          <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
+          <div>
+            <p class="md-alert-title" th:text="#{delegations.note.title}"></p>
+            <p th:text="#{delegations.note.text}"></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+        <button type="submit" class="btn btn-primary" th:text="#{delegations.confirm}"
+                data-testid="btn-delegation-confirm"></button>
+      </div>
+    </form>
+  </div>
+  <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
+  <script th:src="@{/js/delegation.js}" defer></script>
+</div>
+</body>
+</html>
