@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--/*
+  Application shell. Usage:
+  <html th:replace="~{layout/app :: page(title=#{...}, activeNav='changes', content=~{::content})}">
+  with the page body inside <th:block th:fragment="content">.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, activeNav, content)"
+      th:lang="${#locale.language}" th:data-theme-preference="${theme}"
+      th:data-bs-theme="${theme == 'dark' ? 'dark' : 'light'}">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body class="md-app">
+<a class="md-skip-link" href="#main" th:text="#{nav.skip}"></a>
+<aside th:replace="~{fragments/sidebar :: sidebar(${activeNav})}"></aside>
+<!--/* Right after the menu, so its width is set before the page is painted. */-->
+<script th:src="@{/js/shell.js}"></script>
+<div class="md-content">
+  <header th:replace="~{fragments/topbar :: topbar}"></header>
+  <main id="main" class="md-main" tabindex="-1">
+    <th:block th:replace="${content}"></th:block>
+  </main>
+</div>
+<script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

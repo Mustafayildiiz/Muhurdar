@@ -15,6 +15,12 @@
   <name>Muhurdar App</name>
   <description>Spring Boot 4 web and REST application</description>
 
+  <properties>
+    <bootstrap.version>5.3.8</bootstrap.version>
+    <ibm-plex-sans.version>1.1.0</ibm-plex-sans.version>
+    <ibm-plex-mono.version>2.5.0</ibm-plex-mono.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -60,6 +66,43 @@
     <dependency>
       <groupId>org.mapstruct</groupId>
       <artifactId>mapstruct</artifactId>
+    </dependency>
+
+    <!-- Front-end assets, served from /webjars/** with version-less URLs -->
+    <dependency>
+      <groupId>org.webjars</groupId>
+      <artifactId>webjars-locator-lite</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars</groupId>
+      <artifactId>bootstrap</artifactId>
+      <version>${bootstrap.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>ibm__plex-sans</artifactId>
+      <version>${ibm-plex-sans.version}</version>
+      <scope>runtime</scope>
+      <exclusions>
+        <!-- npm install-time tooling, not needed to serve the fonts -->
+        <exclusion>
+          <groupId>org.webjars.npm</groupId>
+          <artifactId>ibm__telemetry-js</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.webjars.npm</groupId>
+      <artifactId>ibm__plex-mono</artifactId>
+      <version>${ibm-plex-mono.version}</version>
+      <scope>runtime</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.webjars.npm</groupId>
+          <artifactId>ibm__telemetry-js</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
 
     <dependency>

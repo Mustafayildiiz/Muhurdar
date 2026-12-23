@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* One menu for all widths: fixed column from 992 px, off-canvas panel below. */-->
+<aside th:fragment="sidebar(activeNav)" class="md-sidebar">
+  <div class="offcanvas-lg offcanvas-start md-sidebar-panel" id="sidebar" tabindex="-1"
+       th:aria-label="#{nav.label}" data-testid="sidebar">
+    <div class="md-sidebar-brand">
+      <a th:href="@{/}" class="md-logo-link" th:title="#{app.name}">
+        <span th:replace="~{fragments/logo :: full}"></span>
+      </a>
+      <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas"
+              data-bs-target="#sidebar" th:aria-label="#{nav.close}"
+              data-testid="btn-menu-close"></button>
+    </div>
+    <nav th:aria-label="#{nav.label}">
+      <ul class="md-nav">
+        <li th:each="item : ${shell.mainItems}">
+          <a th:replace="~{:: nav-link(${item}, ${activeNav})}"></a>
+        </li>
+      </ul>
+      <th:block th:if="${!shell.administrationItems.isEmpty()}">
+        <h2 class="md-nav-section" id="nav-administration">
+          <span class="md-nav-text" th:text="#{nav.administration}"></span>
+        </h2>
+        <ul class="md-nav" aria-labelledby="nav-administration">
+          <li th:each="item : ${shell.administrationItems}">
+            <a th:replace="~{:: nav-link(${item}, ${activeNav})}"></a>
+          </li>
+        </ul>
+      </th:block>
+    </nav>
+    <button type="button" class="md-sidebar-toggle" data-sidebar-toggle aria-controls="sidebar"
+            data-testid="btn-sidebar-toggle">
+      <span class="md-icon md-icon-18 md-icon-panel-left" aria-hidden="true"></span>
+      <span class="md-nav-text md-when-expanded" th:text="#{nav.collapse}"></span>
+      <span class="md-nav-text md-when-collapsed" th:text="#{nav.expand}"></span>
+    </button>
+  </div>
+</aside>
+
+<a th:fragment="nav-link(item, activeNav)" class="md-nav-link" th:href="@{${item.path}}"
+   th:title="#{${item.messageKey}}" th:data-testid="${item.testId}"
+   th:aria-current="${item.slug == activeNav ? 'page' : null}">
+  <span class="md-icon md-icon-18" th:classappend="${'md-icon-' + item.icon}" aria-hidden="true"></span>
+  <span class="md-nav-text" th:text="#{${item.messageKey}}"></span>
+</a>
+
+</body>
+</html>

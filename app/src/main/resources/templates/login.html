@@ -1,27 +1,90 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="#{login.title}"></title>
-</head>
-<body>
-<main>
-  <h1 th:text="#{login.title}"></h1>
-  <p th:if="${errorMessage}" th:text="${errorMessage}" role="alert" data-testid="alert-login-error"></p>
-  <form method="post" th:action="@{/login}">
-    <p>
-      <label for="username" th:text="#{login.username}"></label>
-      <input id="username" name="username" type="text" autocomplete="username" required autofocus
-             data-testid="input-username">
-    </p>
-    <p>
-      <label for="password" th:text="#{login.password}"></label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required
-             data-testid="input-password">
-    </p>
-    <button type="submit" th:text="#{login.submit}" data-testid="btn-login"></button>
-  </form>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
+      th:data-theme-preference="${theme}" th:data-bs-theme="${theme == 'dark' ? 'dark' : 'light'}">
+<head th:replace="~{fragments/head :: head(#{login.title})}"></head>
+<body class="md-login">
+<header class="md-login-tools">
+  <form th:replace="~{fragments/preferences :: theme-text}"></form>
+  <form th:replace="~{fragments/preferences :: language}"></form>
+</header>
+<main class="md-login-main">
+  <section class="md-login-card" data-testid="login-card">
+    <span th:replace="~{fragments/logo :: full}"></span>
+    <h1 class="md-page-title" th:text="#{login.title}"></h1>
+    <p class="md-login-intro" th:text="#{login.intro}"></p>
+    <div th:if="${errorMessage}" class="alert alert-danger md-alert" role="alert"
+         data-testid="alert-login-error">
+      <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
+      <div>
+        <p class="md-alert-title" th:text="#{login.error.title}"></p>
+        <p th:text="${errorMessage}"></p>
+      </div>
+    </div>
+    <form method="post" th:action="@{/login}" class="md-login-form">
+      <div>
+        <label class="form-label" for="username">
+          <span th:text="#{login.username}"></span>
+          <span class="md-required" aria-hidden="true" th:text="#{common.required_mark}"></span>
+        </label>
+        <input id="username" name="username" type="text" class="form-control"
+               th:classappend="${wrongCredentials} ? 'is-invalid'"
+               th:aria-invalid="${wrongCredentials} ? 'true'"
+               th:aria-describedby="${wrongCredentials} ? 'username-error'"
+               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus
+               data-testid="input-username">
+        <p th:if="${wrongCredentials}" id="username-error" class="invalid-feedback">
+          <span class="md-icon md-icon-14 md-icon-alert-circle" aria-hidden="true"></span>
+          <span th:text="#{login.error.check_field}"></span>
+        </p>
+      </div>
+      <div>
+        <label class="form-label" for="password">
+          <span th:text="#{login.password}"></span>
+          <span class="md-required" aria-hidden="true" th:text="#{common.required_mark}"></span>
+        </label>
+        <input id="password" name="password" type="password" class="form-control"
+               th:classappend="${wrongCredentials} ? 'is-invalid'"
+               th:aria-invalid="${wrongCredentials} ? 'true'"
+               th:aria-describedby="${wrongCredentials} ? 'password-error'"
+               autocomplete="current-password" required data-testid="input-password">
+        <p th:if="${wrongCredentials}" id="password-error" class="invalid-feedback">
+          <span class="md-icon md-icon-14 md-icon-alert-circle" aria-hidden="true"></span>
+          <span th:text="#{login.error.check_field}"></span>
+        </p>
+      </div>
+      <button type="submit" class="btn btn-primary" th:text="#{login.submit}"
+              data-testid="btn-login"></button>
+    </form>
+  </section>
+
+  <section th:if="${demoPanel}" class="md-demo" data-testid="demo-panel"
+           th:data-demo-password="${demoPanel.password}">
+    <h2 class="md-demo-title" th:text="#{login.demo.title}"></h2>
+    <p class="md-login-intro" th:text="#{login.demo.intro}"></p>
+    <ul class="md-demo-list">
+      <li th:each="account : ${demoPanel.accounts}" class="md-demo-account"
+          th:data-testid="${'demo-account-' + account.role.slug}">
+        <span class="md-role">
+          <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + account.role.icon}"
+                aria-hidden="true"></span>
+          <span th:text="#{${account.role.messageKey}}"></span>
+        </span>
+        <span class="md-demo-username" th:text="${account.username}"></span>
+        <button type="button" class="md-demo-fill" th:data-demo-username="${account.username}"
+                th:text="#{login.demo.fill}"
+                th:aria-label="#{login.demo.fill_for(#{${account.role.messageKey}})}"
+                data-testid="btn-fill"></button>
+      </li>
+    </ul>
+    <div class="alert alert-info md-alert" data-testid="alert-demo-reset">
+      <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
+      <div>
+        <p class="md-alert-title" th:text="#{login.demo.notice_title}"></p>
+        <p th:text="#{login.demo.notice}"></p>
+      </div>
+    </div>
+  </section>
 </main>
+<script th:if="${demoPanel}" th:src="@{/js/login.js}"></script>
 </body>
 </html>

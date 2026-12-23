@@ -1,6 +1,6 @@
 package com.muhurdar.core.i18n;
 
-import jakarta.servlet.http.Cookie;
+import com.muhurdar.core.preference.PreferenceCookies;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Collections;
@@ -10,16 +10,17 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.LocaleResolver;
 
 /**
- * Resolves the request locale in this order: user profile, locale cookie, Accept-Language header,
- * Turkish. Only Turkish and English are supported.
+ * Resolves the locale of web pages in this order: user profile, locale cookie, Accept-Language
+ * header, Turkish. The API follows docs/11 instead: Accept-Language header, user profile, Turkish.
+ * Only Turkish and English are supported.
  */
 public class MuhurdarLocaleResolver implements LocaleResolver {
 
   public static final Locale LOCALE_TR = Locale.of("tr");
   public static final Locale LOCALE_EN = Locale.of("en");
-  public static final String LOCALE_COOKIE_NAME = "muhurdar_locale";
+  public static final String LOCALE_COOKIE_NAME = PreferenceCookies.LOCALE_COOKIE_NAME;
 
-  private static final int COOKIE_MAX_AGE_SECONDS = 31_536_000;
+  private static final String API_PATH = "/api/";
 
   private final UserLocaleProvider userLocaleProvider;
 
@@ -29,19 +30,21 @@ public class MuhurdarLocaleResolver implements LocaleResolver {
 
   @Override
   public Locale resolveLocale(HttpServletRequest request) {
-    Optional<Locale> fromProfile =
-        userLocaleProvider.resolveCurrentUserLocale().flatMap(MuhurdarLocaleResolver::supported);
-    if (fromProfile.isPresent()) {
-      return fromProfile.get();
+    if (request.getRequestURI().startsWith(request.getContextPath() + API_PATH)) {
+      return fromAcceptLanguage(request)
+          .or(
+              () ->
+                  userLocaleProvider
+                      .resolveProfileLocale(request)
+                      .flatMap(MuhurdarLocaleResolver::supported))
+          .orElse(LOCALE_TR);
     }
-
-    Optional<Locale> fromCookie = fromCookie(request);
-    if (fromCookie.isPresent()) {
-      return fromCookie.get();
-    }
-
-    Optional<Locale> fromHeader = fromAcceptLanguage(request);
-    return fromHeader.orElse(LOCALE_TR);
+    return userLocaleProvider
+        .resolveCurrentUserLocale(request)
+        .flatMap(MuhurdarLocaleResolver::supported)
+        .or(() -> PreferenceCookies.readLocale(request))
+        .or(() -> fromAcceptLanguage(request))
+        .orElse(LOCALE_TR);
   }
 
   @Override
@@ -49,28 +52,11 @@ public class MuhurdarLocaleResolver implements LocaleResolver {
     if (response == null) {
       return;
     }
-    Optional<Locale> supportedLocale =
-        Optional.ofNullable(locale).flatMap(MuhurdarLocaleResolver::supported);
-    Cookie cookie =
-        new Cookie(LOCALE_COOKIE_NAME, supportedLocale.map(Locale::getLanguage).orElse(""));
-    cookie.setPath("/");
-    cookie.setHttpOnly(true);
-    cookie.setAttribute("SameSite", "Lax");
-    cookie.setMaxAge(supportedLocale.isPresent() ? COOKIE_MAX_AGE_SECONDS : 0);
-    response.addCookie(cookie);
-  }
-
-  private static Optional<Locale> fromCookie(HttpServletRequest request) {
-    Cookie[] cookies = request.getCookies();
-    if (cookies == null) {
-      return Optional.empty();
-    }
-    for (Cookie cookie : cookies) {
-      if (LOCALE_COOKIE_NAME.equals(cookie.getName())) {
-        return supported(Locale.forLanguageTag(cookie.getValue()));
-      }
-    }
-    return Optional.empty();
+    Optional.ofNullable(locale)
+        .flatMap(MuhurdarLocaleResolver::supported)
+        .ifPresentOrElse(
+            supported -> PreferenceCookies.writeLocale(request, response, supported.getLanguage()),
+            () -> PreferenceCookies.clearLocale(request, response));
   }
 
   private static Optional<Locale> fromAcceptLanguage(HttpServletRequest request) {

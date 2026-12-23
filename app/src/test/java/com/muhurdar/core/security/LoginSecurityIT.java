@@ -2,6 +2,7 @@ package com.muhurdar.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -246,7 +247,7 @@ class LoginSecurityIT {
       assertTrue(page.contains("data-testid=\"" + testId + "\""), testId);
     }
     String unknownCode = client.get("/login?error=%3Cscript%3E").body();
-    assertTrue(unknownCode.contains("bilgiler hatalı"));
+    assertTrue(unknownCode.contains("Kullanıcı adı veya parola hatalı."));
     assertFalse(unknownCode.contains("<script>"));
     assertFalse(client.get("/login").body().contains("alert-login-error"));
   }
@@ -256,7 +257,7 @@ class LoginSecurityIT {
     assertRedirect("/login", client.get("/"));
     // "?continue" is how Spring Security marks a return to the page requested before login.
     assertRedirect("/?continue", client.login("emp1", PASSWORD));
-    assertEquals(404, client.get("/").statusCode(), "signed in; the dashboard page follows later");
+    assertEquals(200, client.get("/").statusCode());
 
     assertRedirect("/login", client.postForm("/logout", "_csrf=" + client.csrfToken()));
     assertRedirect("/login", client.get("/"));
@@ -279,6 +280,14 @@ class LoginSecurityIT {
       String csp = response.headers().firstValue("Content-Security-Policy").orElse("");
       assertTrue(csp.contains("default-src 'self'"));
       assertFalse(csp.contains("unsafe"));
+    }
+  }
+
+  @Test
+  void staticAssetsNeedNoLogin() throws Exception {
+    for (String path :
+        List.of("/css/x", "/js/x", "/fonts/x", "/img/x", "/webjars/x", "/favicon.svg")) {
+      assertNotEquals(302, client.get(path).statusCode(), path);
     }
   }
 
