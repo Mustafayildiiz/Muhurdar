@@ -25,7 +25,7 @@
       <p class="md-step-state"
          th:with="state=${!step.yours} ? #{${step.state.messageKey}}
              : (${step.approver.username == shell.username} ? #{changes.step.yours} : #{changes.step.yours_as_delegate})"
-         th:text="${step.delegate} ? #{changes.step.delegate(${state}, ${step.delegate})} : ${state}"></p>
+         th:text="${step.delegate != null} ? #{changes.step.delegate(${state}, ${step.delegate})} : ${state}"></p>
       <th:block th:switch="${step.state.name()}"
                 th:with="time=${step.time} ? ${#temporals.format(step.time, #messages.msg('format.date_time'))}">
         <p th:case="'WAITING'" class="md-step-note"
@@ -36,7 +36,8 @@
            th:text="#{changes.step.voided(${time})}"></p>
         <p th:case="*" th:if="${time}" class="md-step-note" th:text="${time}"></p>
       </th:block>
-      <p th:if="${step.comment}" class="md-step-comment md-multiline" th:text="${step.comment}"></p>
+      <!--/* Not just the comment: Thymeleaf takes the text "no" for false. */-->
+      <p th:if="${step.comment != null}" class="md-step-comment md-multiline" th:text="${step.comment}"></p>
     </div>
   </li>
 </ol>

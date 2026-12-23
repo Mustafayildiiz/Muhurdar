@@ -156,8 +156,12 @@ public class ChangeDecisionService {
                 steps.map(step -> step.getChange().getId()).toList(), Decision.PENDING)
             .stream()
             .collect(Collectors.groupingBy(step -> step.getChange().getId()));
+    // A step decided since the first query is no longer among the open ones.
     return PageResponse.from(
-        steps.map(step -> toPending(step, openSteps.get(step.getChange().getId()), user)));
+        steps.map(
+            step ->
+                toPending(
+                    step, openSteps.getOrDefault(step.getChange().getId(), List.of()), user)));
   }
 
   /** How many steps wait for the user. */

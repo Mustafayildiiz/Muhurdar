@@ -292,6 +292,18 @@ class ChangeDecisionServiceTest {
     assertEquals(4L, service.pendingCount());
   }
 
+  @Test
+  void stepDecidedWhileTheInboxIsReadBreaksNothing() {
+    PageRequest page = PageRequest.of(0, 20);
+    when(stepRepository.findDecidable(2L, Set.of(Role.MANAGER), NOW, page))
+        .thenReturn(new PageImpl<>(List.of(first), page, 1));
+    when(stepRepository.findByChangeIdInAndDecisionOrderByStepOrderAsc(
+            List.of(ID), Decision.PENDING))
+        .thenReturn(List.of());
+
+    assertNull(service.pending(page).content().getFirst().nextRole());
+  }
+
   private void signIn(User user) {
     when(currentUser.require()).thenReturn(user);
     when(changeService.lockVisible(ID, user)).thenReturn(change);

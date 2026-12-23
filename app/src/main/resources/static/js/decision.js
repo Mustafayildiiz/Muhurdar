@@ -12,6 +12,8 @@
     var confirm = form.querySelector('[type="submit"]');
 
     dialog.addEventListener('show.bs.modal', function (event) {
+      // Still disabled when a slow request was stopped.
+      confirm.disabled = false;
       var button = event.relatedTarget;
       if (!button) {
         return;

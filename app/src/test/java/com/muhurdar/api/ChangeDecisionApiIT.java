@@ -157,6 +157,18 @@ class ChangeDecisionApiIT {
   }
 
   @Test
+  @Tag("R2")
+  @Tag("R10")
+  void delegateWithoutTheRoleOfTheStepDecidesNothing() throws Exception {
+    delegate("owner1", "mgr2", "SYSTEM_OWNER");
+    Long id = submitted("emp1", CRM, "LOW");
+    decided(approve(id, "mgr1"));
+
+    assertRejected(403, "NOT_STEP_APPROVER", approve(id, "mgr2"));
+    assertEquals(Set.of(), inboxIds("mgr2"));
+  }
+
+  @Test
   @Tag("R10")
   void endedDelegationNoLongerCounts() throws Exception {
     Long id = submitted("emp1", ERP, "HIGH");

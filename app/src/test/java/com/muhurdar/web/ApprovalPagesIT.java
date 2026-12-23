@@ -109,7 +109,7 @@ class ApprovalPagesIT {
         () -> assertTrue(has(page, "tbl-approvals-delegated")),
         () -> assertTrue(row(page, "row-approval-" + id).contains(">As a delegate · for Burak")),
         () -> assertTrue(tag(page, "btn-approve-" + id).contains("Next step: System owner")),
-        () -> assertTrue(page.contains(">(2 records are waiting for a decision)<")),
+        () -> assertTrue(page.contains(">(2 waiting for a decision)<")),
         () -> assertFalse(page.contains("??"), "missing message"));
   }
 
@@ -249,12 +249,13 @@ class ApprovalPagesIT {
     assertTrue(
         page(CHANGES + "/" + id).contains(">Waiting for a decision (your turn as a delegate)<"));
 
-    decide(INBOX, id, "approve", versionOf(id), "");
+    decide(INBOX, id, "approve", versionOf(id), "no");
 
     signIn("emp1");
     String step = item(page(CHANGES + "/" + id), "approval-step-1");
     assertTrue(step.contains(">Burak Demir<"));
     assertTrue(step.contains(">Onayladı · Elif Kaya (vekil olarak)<"), step);
+    assertTrue(step.contains(">no<"), "a comment that Thymeleaf would take for false");
   }
 
   @Test
