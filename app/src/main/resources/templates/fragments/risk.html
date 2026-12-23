@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Risk badge: icon, text and bars (docs/05). level: RiskLevel. */-->
+<th:block th:fragment="badge(level)" th:switch="${level.name()}">
+  <span th:case="'LOW'" class="badge badge-risk-low" data-testid="badge-risk">
+    <span class="md-icon md-icon-shield" aria-hidden="true"></span>
+    <span th:text="#{risk.low}"></span>
+  </span>
+  <span th:case="'MEDIUM'" class="badge badge-risk-medium" data-testid="badge-risk">
+    <span class="md-icon md-icon-shield" aria-hidden="true"></span>
+    <span th:text="#{risk.medium}"></span>
+  </span>
+  <span th:case="'HIGH'" class="badge badge-risk-high" data-testid="badge-risk">
+    <span class="md-icon md-icon-shield" aria-hidden="true"></span>
+    <span th:text="#{risk.high}"></span>
+  </span>
+</th:block>
+
+<!--/* Options of a risk select; selected: RiskLevel or null. */-->
+<th:block th:fragment="options(selected)" th:with="name=${selected?.name()}">
+  <option value="LOW" th:text="#{risk.low}" th:selected="${name == 'LOW'}"></option>
+  <option value="MEDIUM" th:text="#{risk.medium}" th:selected="${name == 'MEDIUM'}"></option>
+  <option value="HIGH" th:text="#{risk.high}" th:selected="${name == 'HIGH'}"></option>
+</th:block>
+</body>
+</html>

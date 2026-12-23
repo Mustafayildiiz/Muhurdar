@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{systems.title}, activeNav='systems', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <h1 class="md-page-title" th:text="#{systems.title}" data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{systems.intro}"></p>
+    </div>
+    <a th:href="@{/admin/systems/new}" class="btn btn-primary" data-testid="btn-new-system">
+      <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+      <span th:text="#{systems.new}"></span>
+    </a>
+  </div>
+  <div class="md-stack">
+    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+    <div th:replace="~{fragments/alerts :: success(
+        ${savedSystem} ? #{systems.saved(${savedSystem})}, 'alert-system-saved')}"></div>
+
+    <section class="md-panel md-panel-list">
+      <h2 class="md-section-title" th:text="#{systems.count(${#lists.size(systems)})}"></h2>
+      <p th:if="${#lists.isEmpty(systems)}" class="md-page-note" th:text="#{systems.empty}"
+         data-testid="empty-state"></p>
+      <div th:unless="${#lists.isEmpty(systems)}" class="md-table-scroll">
+        <table class="table md-table" data-testid="tbl-systems">
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="ascending">
+                <span class="md-sorted">
+                  <span th:text="#{systems.column.name}"></span>
+                  <span class="md-icon md-icon-14 md-icon-arrow-up" aria-hidden="true"></span>
+                </span>
+              </th>
+              <th scope="col" th:text="#{systems.column.owner}"></th>
+              <th scope="col" th:text="#{risk.label}"></th>
+              <th scope="col" class="d-none d-lg-table-cell"
+                  th:text="#{systems.column.permissions}"></th>
+              <th scope="col" th:text="#{systems.column.action}"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="system : ${systems}" th:data-testid="${'row-system-' + system.id}">
+              <td class="md-table-title" th:text="${system.name}"></td>
+              <td th:text="${system.owner.fullName}"></td>
+              <td><th:block th:replace="~{fragments/risk :: badge(${system.riskLevel})}"></th:block></td>
+              <td class="d-none d-lg-table-cell" th:text="${#lists.size(system.permissions)}"></td>
+              <td>
+                <a th:href="@{/admin/systems(system=${system.id})} + '#permissions'"
+                   class="btn btn-outline" th:text="#{systems.permissions}"
+                   th:aria-label="#{systems.permissions_for(${system.name})}"
+                   th:aria-current="${system.id == selected.id} ? 'true'"
+                   th:data-testid="${'btn-system-permissions-' + system.id}"></a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section th:if="${selected}" id="permissions" class="md-panel md-panel-list">
+      <h2 class="md-section-title" th:text="#{permissions.title(${selected.name})}"
+          data-testid="permissions-title"></h2>
+      <div th:replace="~{fragments/alerts :: success(
+          ${savedPermission} ? #{permissions.saved(${savedPermission})},
+          'alert-permission-saved')}"></div>
+      <p th:if="${#lists.isEmpty(selected.permissions)}" class="md-page-note"
+         th:text="#{permissions.empty}" data-testid="empty-permissions"></p>
+      <div th:unless="${#lists.isEmpty(selected.permissions)}" class="md-table-scroll">
+        <table class="table md-table" data-testid="tbl-permissions">
+          <thead>
+            <tr>
+              <th scope="col" th:text="#{permissions.column.code}"></th>
+              <th scope="col" th:text="#{risk.label}"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="permission : ${selected.permissions}"
+                th:data-testid="${'row-permission-' + permission.id}">
+              <td class="md-mono" th:text="${permission.code}"></td>
+              <td><th:block
+                  th:replace="~{fragments/risk :: badge(${permission.riskLevel})}"></th:block></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post" class="md-form-row"
+            th:action="@{/admin/systems/{id}/permissions(id=${selected.id})}">
+        <div th:with="error=${fieldErrors['code']}">
+          <label th:replace="~{fragments/forms :: label('permission-code', #{permissions.code})}"></label>
+          <input id="permission-code" name="code" type="text" class="form-control" maxlength="100"
+                 th:value="${form.code}" th:classappend="${error} ? 'is-invalid'"
+                 th:aria-invalid="${error} ? 'true'"
+                 th:aria-describedby="${error} ? 'permission-code-error permission-code-hint'
+                     : 'permission-code-hint'"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" required
+                 data-testid="input-permission-code">
+          <p th:replace="~{fragments/forms :: error('permission-code', ${error})}"></p>
+          <p id="permission-code-hint" class="form-text" th:text="#{permissions.code_hint}"></p>
+        </div>
+        <div th:with="error=${fieldErrors['riskLevel']}">
+          <label th:replace="~{fragments/forms :: label('permission-risk', #{risk.label})}"></label>
+          <select id="permission-risk" name="riskLevel" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'permission-risk-error'"
+                  required data-testid="select-permission-risk">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('permission-risk', ${error})}"></p>
+        </div>
+        <button type="submit" class="btn btn-secondary" data-testid="btn-add-permission">
+          <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+          <span th:text="#{permissions.add}"></span>
+        </button>
+      </form>
+    </section>
+  </div>
+</th:block>
+</body>
+</html>

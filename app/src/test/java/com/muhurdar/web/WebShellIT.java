@@ -22,6 +22,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,6 +48,8 @@ class WebShellIT {
   @LocalServerPort private int port;
 
   @Autowired private UserRepository userRepository;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private HttpTestClient client;
 
@@ -177,6 +180,34 @@ class WebShellIT {
   }
 
   @Test
+  void roleTakenAwayDuringTheSessionIsLostAtOnce() throws Exception {
+    client.login("sec2", PASSWORD);
+    assertEquals(200, client.get("/admin/users").statusCode());
+    setRole("sec2", "EMPLOYEE");
+    try {
+      assertEquals(403, client.get("/admin/users").statusCode());
+      String home = client.get("/").body();
+      assertTrue(home.contains("href=\"/changes\""), home);
+      assertFalse(home.contains("href=\"/audit\""), home);
+    } finally {
+      setRole("sec2", "SECURITY");
+    }
+    assertEquals(200, client.get("/admin/users").statusCode());
+  }
+
+  @Test
+  void roleGivenDuringTheSessionWorksWithoutANewLogin() throws Exception {
+    client.login("emp2", PASSWORD);
+    assertEquals(403, client.get("/admin/users").statusCode());
+    setRole("emp2", "AUDITOR");
+    try {
+      assertEquals(200, client.get("/admin/users").statusCode());
+    } finally {
+      setRole("emp2", "EMPLOYEE");
+    }
+  }
+
+  @Test
   void userDeactivatedDuringTheSessionIsSignedOut() throws Exception {
     client.login("owner2", PASSWORD);
     assertEquals(200, client.get("/").statusCode());
@@ -211,5 +242,13 @@ class WebShellIT {
     String fail() {
       throw new IllegalStateException("secret detail");
     }
+  }
+
+  private void setRole(String username, String role) {
+    jdbcTemplate.update(
+        "UPDATE user_roles SET role_id = (SELECT id FROM roles WHERE name = ?)"
+            + " WHERE user_id = (SELECT id FROM users WHERE username = ?)",
+        role,
+        username);
   }
 }

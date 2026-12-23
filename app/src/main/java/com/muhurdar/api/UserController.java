@@ -8,6 +8,7 @@ import com.muhurdar.dto.UserCreateRequest;
 import com.muhurdar.dto.UserProfileResponse;
 import com.muhurdar.dto.UserRef;
 import com.muhurdar.dto.UserResponse;
+import com.muhurdar.dto.UserRolesRequest;
 import com.muhurdar.dto.UserUpdateRequest;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
@@ -66,6 +67,12 @@ public class UserController {
   @PatchMapping("/{id}")
   public UserResponse update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest body) {
     return userAdminService.update(id, body);
+  }
+
+  @PostMapping("/{id}/roles")
+  public UserResponse changeRoles(
+      @PathVariable Long id, @Valid @RequestBody UserRolesRequest body) {
+    return userAdminService.changeRoles(id, body.roles());
   }
 
   @GetMapping("/me")

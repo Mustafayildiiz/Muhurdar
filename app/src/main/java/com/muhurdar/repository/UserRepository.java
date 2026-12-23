@@ -1,5 +1,7 @@
 package com.muhurdar.repository;
 
+import com.muhurdar.dto.RoleUserCount;
+import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
 import com.muhurdar.model.User;
 import jakarta.persistence.LockModeType;
@@ -7,6 +9,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -50,6 +53,15 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
   /** Loads the roles and managers of the users on one page. */
   @EntityGraph(attributePaths = {"roles", "manager"})
   List<User> findWithRolesAndManagerByIdIn(Collection<Long> ids);
+
+  /** The roles in force now; empty when the user no longer exists. */
+  @Query("select r.name from User u join u.roles r where u.username = :username")
+  Set<Role> findRolesByUsername(@Param("username") String username);
+
+  @Query(
+      "select new com.muhurdar.dto.RoleUserCount(r.name, count(u))"
+          + " from User u join u.roles r group by r.name")
+  List<RoleUserCount> countUsersByRole();
 
   /** Reads the manager from the database even when the user is already loaded. */
   @Query("select u.manager.id from User u where u.id = :id")

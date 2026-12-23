@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{systems.new}, activeNav='systems', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
+        <ol>
+          <li><a th:href="@{/admin/systems}" th:text="#{nav.systems}"
+                 data-testid="link-systems"></a></li>
+          <li aria-current="page" th:text="#{systems.crumb.new}"></li>
+        </ol>
+      </nav>
+      <h1 class="md-page-title" th:text="#{systems.new}" data-testid="page-title"></h1>
+    </div>
+  </div>
+  <div class="md-stack">
+    <div th:replace="~{fragments/alerts :: api-error(${apiError})}"></div>
+
+    <form method="post" class="md-panel md-form" th:action="@{/admin/systems/new}">
+      <h2 class="md-section-title" th:text="#{systems.form.section}"></h2>
+
+      <div th:with="error=${fieldErrors['name']}">
+        <label th:replace="~{fragments/forms :: label('system-name', #{systems.form.name})}"></label>
+        <input id="system-name" name="name" type="text" class="form-control" maxlength="120"
+               th:value="${form.name}" th:classappend="${error} ? 'is-invalid'"
+               th:aria-invalid="${error} ? 'true'"
+               th:aria-describedby="${error} ? 'system-name-error'"
+               autocomplete="off" required data-testid="input-system-name">
+        <p th:replace="~{fragments/forms :: error('system-name', ${error})}"></p>
+      </div>
+
+      <div th:with="error=${fieldErrors['ownerId']}">
+        <label th:replace="~{fragments/forms :: label('system-owner', #{systems.form.owner})}"></label>
+        <select id="system-owner" name="ownerId" class="form-select"
+                th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                th:aria-describedby="${error} ? 'system-owner-error system-owner-hint'
+                    : 'system-owner-hint'"
+                required data-testid="select-system-owner">
+          <option value="" th:text="#{systems.form.owner_choose}"></option>
+          <option th:each="owner : ${owners}" th:value="${owner.id}"
+                  th:text="${owner.fullName + ' (' + owner.username + ')'}"
+                  th:selected="${owner.id == form.ownerId}"></option>
+        </select>
+        <p th:replace="~{fragments/forms :: error('system-owner', ${error})}"></p>
+        <p id="system-owner-hint" class="form-text" th:text="#{systems.form.owner_hint}"></p>
+      </div>
+
+      <div th:with="error=${fieldErrors['riskLevel']}">
+        <label th:replace="~{fragments/forms :: label('system-risk', #{risk.label})}"></label>
+        <select id="system-risk" name="riskLevel" class="form-select"
+                th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                th:aria-describedby="${error} ? 'system-risk-error system-risk-hint'
+                    : 'system-risk-hint'"
+                required data-testid="select-system-risk">
+          <option value="" th:text="#{common.choose}"></option>
+          <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>
+        </select>
+        <p th:replace="~{fragments/forms :: error('system-risk', ${error})}"></p>
+        <p id="system-risk-hint" class="form-text" th:text="#{systems.form.risk_hint}"></p>
+      </div>
+
+      <div class="md-form-actions">
+        <a th:href="@{/admin/systems}" class="btn btn-link" th:text="#{common.cancel}"
+           data-testid="btn-cancel-form"></a>
+        <button type="submit" class="btn btn-primary" th:text="#{common.save}"
+                data-testid="btn-save-system"></button>
+      </div>
+    </form>
+  </div>
+</th:block>
+</body>
+</html>

@@ -3,12 +3,10 @@ package com.muhurdar.core.security;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.service.LoginService;
-import java.util.List;
 import java.util.Objects;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
 /** Single entry point of web form logins and API HTTP Basic requests into {@link LoginService}. */
@@ -35,10 +33,9 @@ public class LoginAuthenticationProvider implements AuthenticationProvider {
     } catch (BusinessException exception) {
       throw new LoginFailedException(exception.getErrorCode());
     }
-    List<SimpleGrantedAuthority> authorities =
-        user.roles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
     UsernamePasswordAuthenticationToken result =
-        UsernamePasswordAuthenticationToken.authenticated(user, null, authorities);
+        UsernamePasswordAuthenticationToken.authenticated(
+            user, null, AuthenticatedUser.authoritiesOf(user.roles()));
     result.setDetails(authentication.getDetails());
     return result;
   }

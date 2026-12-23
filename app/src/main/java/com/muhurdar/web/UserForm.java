@@ -50,13 +50,7 @@ public record UserForm(
   /** The input again after an error, on top of the values the edit form does not send. */
   UserForm withUnsentValuesOf(UserEditData data) {
     return new UserForm(
-        fullName,
-        data.user().username(),
-        null,
-        managerId,
-        Set.copyOf(data.user().roles()),
-        data.locale(),
-        active);
+        fullName, data.user().username(), null, managerId, roles, data.locale(), active);
   }
 
   /**

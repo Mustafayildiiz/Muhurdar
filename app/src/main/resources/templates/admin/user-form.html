@@ -85,7 +85,7 @@
         <p id="manager-hint" class="form-text" th:text="#{users.form.manager_hint}"></p>
       </div>
 
-      <fieldset th:disabled="${!isNew}" th:with="error=${fieldErrors['roles']}"
+      <fieldset th:disabled="${locked}" th:with="error=${fieldErrors['roles']}"
                 th:aria-describedby="${error} ? 'roles-error'"
                 data-testid="checkbox-list-roles">
         <legend class="form-label" th:text="#{users.form.roles}"></legend>
@@ -96,7 +96,7 @@
                  th:checked="${checked}" th:classappend="${error} ? 'is-invalid'"
                  th:data-testid="${'checkbox-role-' + option.view.slug}">
           <label class="form-check-label" th:for="${'role-' + option.view.slug}"
-                 th:text="${checked and !isNew} ? #{common.assigned(${name})} : ${name}"></label>
+                 th:text="${checked and locked} ? #{common.assigned(${name})} : ${name}"></label>
         </div>
         <p th:replace="~{fragments/forms :: error('roles', ${error})}"></p>
       </fieldset>
