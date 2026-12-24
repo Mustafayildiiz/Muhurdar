@@ -37,7 +37,7 @@ public class DelegationService {
   /** Longest period of a delegation. */
   static final Duration MAX_PERIOD = Duration.ofDays(30);
 
-  private static final String ENTITY_TYPE = "DELEGATION";
+  static final String ENTITY_TYPE = "DELEGATION";
   private static final String TO_USER_ID = "toUserId";
   private static final String STARTS_AT = "startsAt";
   private static final String ENDS_AT = "endsAt";
@@ -164,6 +164,7 @@ public class DelegationService {
     Map<String, Object> newValue = null;
     if (delegation.getStartsAt().isBefore(now)) {
       delegation.setEndsAt(now);
+      delegation.setClosedAt(now);
       newValue = snapshot(delegation);
     } else {
       delegationRepository.delete(delegation);

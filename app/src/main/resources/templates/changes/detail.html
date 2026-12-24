@@ -37,7 +37,7 @@
       <p class="md-record-badges">
         <span th:replace="~{fragments/change :: status(${status})}"></span>
         <th:block th:replace="~{fragments/risk :: badge(${change.riskLevel})}"></th:block>
-        <span class="md-record-floor" th:switch="${change.riskFloor.name()}"
+        <span th:unless="${revocation}" class="md-record-floor" th:switch="${change.riskFloor.name()}"
               data-testid="risk-floor">
           <th:block th:case="'LOW'" th:text="#{changes.floor(#{risk.low})}"></th:block>
           <th:block th:case="'MEDIUM'" th:text="#{changes.floor(#{risk.medium})}"></th:block>
@@ -49,7 +49,8 @@
       </p>
     </div>
     <!--/* The buttons of the requester; the main one of the status comes first. */-->
-    <div th:if="${change.requester.username == shell.username and !actions.isEmpty()}"
+    <div th:if="${change.requester.username == shell.username and !actions.isEmpty()
+             and !actions.contains('REVOKE_PERMISSION')}"
          class="md-page-actions">
       <th:block th:if="${actions.contains('SUBMIT')}">
         <form th:replace="~{fragments/lifecycle :: action-button(@{/changes/{id}/submit(id=${change.id})},
@@ -80,6 +81,14 @@
         <span th:text="#{changes.cancel}"></span>
       </button>
     </div>
+    <!--/* Whoever may revoke the permission; that need not be the requester. */-->
+    <div th:if="${actions.contains('REVOKE_PERMISSION')}" class="md-page-actions">
+      <button type="button" class="btn btn-danger" data-bs-toggle="modal"
+              data-bs-target="#modal-revoke" data-testid="btn-revoke">
+        <span class="md-icon md-icon-key" aria-hidden="true"></span>
+        <span th:text="#{access.revoke}"></span>
+      </button>
+    </div>
     <div th:if="${decision}" class="md-page-actions">
       <th:block th:replace="~{fragments/decision :: buttons(${decision}, '', true)}"></th:block>
       <button th:if="${riskRaise}" type="button" class="btn btn-outline" data-bs-toggle="modal"
@@ -97,7 +106,7 @@
   </th:block>
   <!--/* The dialogs show the errors of their fields themselves. */-->
   <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done},
-      ${notSubmitted} or ${rejection} or ${refusedRaise} or ${refusedResult} ? null : ${apiError})}"></div>
+      ${notSubmitted} or ${rejection} or ${refusedRaise} or ${refusedResult} or ${refusedRevocation} ? null : ${apiError})}"></div>
   <div th:if="${rejectedStep}" class="alert alert-danger md-alert" data-testid="alert-rejected">
     <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
     <div>
@@ -159,7 +168,18 @@
       </th:block>
     </th:block>
     <th:block th:case="'CLOSED'" th:with="grant=${change.type.name() == 'ACCESS_REQUEST'}">
-      <th:block th:if="${grant and change.outcome?.name() == 'SUCCESS'}">
+      <th:block th:if="${revocation}">
+        <div th:replace="~{fragments/lifecycle :: notice('info', 'info',
+            #{access.revocation.notice.title}, #{access.revocation.notice.text},
+            'alert-revocation')}"></div>
+      </th:block>
+      <!--/* What the record has granted is no longer there. */-->
+      <th:block th:if="${grant and permission?.revokedAt() != null}"
+                th:with="time=${#temporals.format(permission.revokedAt(), #messages.msg('format.date_time'))}">
+        <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+            #{access.revoked.title}, #{access.revoked.text(${time})}, 'alert-revoked')}"></div>
+      </th:block>
+      <th:block th:if="${grant and change.outcome?.name() == 'SUCCESS' and permission?.revokedAt() == null}">
         <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
             #{access.granted.title}, #{access.granted.text}, 'alert-granted')}"></div>
       </th:block>
@@ -167,7 +187,7 @@
         <div th:replace="~{fragments/lifecycle :: notice('danger', 'x-circle',
             #{access.not_granted.title}, #{access.not_granted.text}, 'alert-not-granted')}"></div>
       </th:block>
-      <th:block th:unless="${grant}">
+      <th:block th:unless="${grant or revocation}">
         <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
             #{changes.closed.title}, #{changes.closed.text}, 'alert-closed')}"></div>
       </th:block>
@@ -207,7 +227,7 @@
           <h2 class="md-section-title" th:text="#{changes.section.general}"></h2>
           <dl class="md-facts">
             <div>
-              <dt th:text="#{changes.requester}"></dt>
+              <dt th:text="${revocation} ? #{access.revocation.by} : #{changes.requester}"></dt>
               <dd th:text="${change.requester.fullName}" data-testid="record-requester"></dd>
             </div>
             <div th:if="${change.systemChange}">
@@ -234,7 +254,7 @@
                 <dt th:text="#{changes.permission}"></dt>
                 <dd th:text="*{permission.code}" data-testid="record-permission"></dd>
               </div>
-              <div th:if="*{validUntil}">
+              <div th:unless="${revocation}">
                 <dt th:text="#{changes.valid_until}"></dt>
                 <dd>
                   <time th:datetime="*{validUntil}" data-testid="record-valid-until"
@@ -247,8 +267,12 @@
               </div>
             </th:block>
             <div>
-              <dt th:text="#{changes.created}"></dt>
+              <dt th:text="${revocation} ? #{access.revocation.at} : #{changes.created}"></dt>
               <dd><time th:replace="~{fragments/change :: date-time(${change.createdAt})}"></time></dd>
+            </div>
+            <div th:if="${relatedRequest}">
+              <dt th:text="#{access.revocation.request}"></dt>
+              <dd th:text="${relatedRequest}" data-testid="record-related-request"></dd>
             </div>
             <div th:if="${change.description}">
               <dt th:text="#{changes.description}"></dt>
@@ -285,7 +309,7 @@
                th:text="#{changes.missing}"></p>
           </section>
         </th:block>
-        <section th:if="${outcome}" data-testid="record-result">
+        <section th:if="${outcome != null and !revocation}" data-testid="record-result">
           <h2 class="md-section-title" th:text="#{changes.result.section}"></h2>
           <p><span th:replace="~{fragments/change :: outcome(${outcome}, 'record-outcome')}"></span></p>
           <p th:if="${change.resultNote != null}" class="md-multiline" th:text="${change.resultNote}"
@@ -304,7 +328,8 @@
                      ${#temporals.format(group.submittedAt, #messages.msg('format.date_time'))})}
                  : #{changes.revision(${group.revision})})"></p>
           <p th:if="${#lists.isEmpty(group.steps)}" class="form-text" data-testid="empty-timeline"
-             th:text="${group.preview} ? #{error.approver_not_found} : #{changes.timeline.empty}"></p>
+             th:text="${group.preview} ? #{error.approver_not_found}
+                 : (${revocation} ? #{access.revocation.no_chain} : #{changes.timeline.empty})"></p>
           <th:block th:unless="${#lists.isEmpty(group.steps)}">
             <p th:if="${group.preview}" class="form-text" th:text="#{changes.timeline.preview}"
                data-testid="timeline-preview"></p>
@@ -332,6 +357,10 @@
   </th:block>
   <th:block th:if="${actions.contains('RECORD_RESULT')}">
     <div th:replace="~{fragments/lifecycle :: result-dialog(${change}, ${refusedResult})}"></div>
+  </th:block>
+  <th:block th:if="${actions.contains('REVOKE_PERMISSION')}">
+    <div th:replace="~{fragments/revoke :: dialog(@{/changes/{id}/revoke(id=${change.id})},
+        ${change.accessRequest.targetUser.fullName}, ${permission}, ${refusedRevocation})}"></div>
   </th:block>
   <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
   <script th:src="@{/js/dialog.js}" defer></script>

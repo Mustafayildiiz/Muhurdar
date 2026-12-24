@@ -1,6 +1,8 @@
 package com.muhurdar.web;
 
+import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
+import com.muhurdar.dto.AccessRevocationRequest;
 import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.CancelRequest;
 import com.muhurdar.dto.ChangeAction;
@@ -12,11 +14,13 @@ import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.ResultRequest;
 import com.muhurdar.dto.RiskRaiseRequest;
 import com.muhurdar.dto.SystemChangeRequest;
+import com.muhurdar.dto.UserPermissionResponse;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
 import com.muhurdar.model.Outcome;
 import com.muhurdar.model.RiskLevel;
+import com.muhurdar.service.AccessRevocationService;
 import com.muhurdar.service.ChangeLifecycleService;
 import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
@@ -113,6 +117,9 @@ public class ChangePageController {
               "resultNote.NOT_BLANK", "changes.error.result_missing"),
           Map.of());
 
+  static final FormTexts REVOKE_TEXTS =
+      new FormTexts(Map.of("reason", "access.error.reason"), Map.of());
+
   /** For actions without any input. */
   private static final FormTexts NO_TEXTS = new FormTexts(Map.of(), Map.of());
 
@@ -137,6 +144,7 @@ public class ChangePageController {
   private final RiskRaiseService riskRaiseService;
   private final ChangeLifecycleService lifecycleService;
   private final ChangeRevisionService revisionService;
+  private final AccessRevocationService revocationService;
   private final FormHandler formHandler;
 
   public ChangePageController(
@@ -147,6 +155,7 @@ public class ChangePageController {
       RiskRaiseService riskRaiseService,
       ChangeLifecycleService lifecycleService,
       ChangeRevisionService revisionService,
+      AccessRevocationService revocationService,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
@@ -155,6 +164,7 @@ public class ChangePageController {
     this.riskRaiseService = riskRaiseService;
     this.lifecycleService = lifecycleService;
     this.revisionService = revisionService;
+    this.revocationService = revocationService;
     this.formHandler = formHandler;
   }
 
@@ -208,7 +218,8 @@ public class ChangePageController {
     "/{id}/cancel",
     "/{id}/start",
     "/{id}/result",
-    "/{id}/close"
+    "/{id}/close",
+    "/{id}/revoke"
   })
   public String acted(@PathVariable Long id) {
     return REDIRECT + PATH + "/" + id;
@@ -357,6 +368,32 @@ public class ChangePageController {
     return act(id, () -> lifecycleService.close(id, version), model, response);
   }
 
+  /** Revokes the permission that the record has granted, and goes to the record of that. */
+  @PostMapping("/{id}/revoke")
+  public String revoke(
+      @PathVariable Long id,
+      @RequestParam(required = false) String reason,
+      Model model,
+      HttpServletResponse response) {
+    Long permissionId =
+        revocationService
+            .permissionOf(id)
+            .map(UserPermissionResponse::id)
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    AccessRevocationRequest request =
+        new AccessRevocationRequest(permissionId, DecisionHandler.withPlainLines(reason));
+    return formHandler
+        .submit(() -> revocationService.revoke(request), REVOKE_TEXTS, model, response, request)
+        .map(revoked -> REDIRECT + PATH + "/" + revoked.id())
+        .orElseGet(
+            () -> {
+              if (isAboutAField(model)) {
+                model.addAttribute("refusedRevocation", request);
+              }
+              return detailView(model, id);
+            });
+  }
+
   /** Runs an action without input; a refusal is shown on the page of the record. */
   private String act(
       Long id, Supplier<ChangeDetail> action, Model model, HttpServletResponse response) {
@@ -490,6 +527,7 @@ public class ChangePageController {
     if (change.allowedActions().contains(ChangeAction.RAISE_RISK)) {
       model.addAttribute(RISK_RAISE, riskRaiseService.outlook(id));
     }
+    addPermission(model, change);
     model.addAttribute("securityStepAdded", hasAddedStep(change));
     model.addAttribute(
         "stepsVoided", RevisionView.firstStep(change, change.revision(), Decision.VOID) != null);
@@ -508,6 +546,21 @@ public class ChangePageController {
     model.addAttribute("revisions", RevisionView.of(change, submitted));
     model.addAttribute("timeline", timelineOf(change, submitted, history));
     return "changes/detail";
+  }
+
+  /** What has become of the permission that the record has granted or revoked. */
+  private void addPermission(Model model, ChangeDetail change) {
+    boolean revocation = change.type() == ChangeType.ACCESS_REVOKE;
+    model.addAttribute("revocation", revocation);
+    if (change.accessRequest() == null) {
+      return;
+    }
+    UserPermissionResponse permission = revocationService.permissionOf(change.id()).orElse(null);
+    model.addAttribute("permission", permission);
+    if (revocation && permission != null && permission.grantedByChangeId() != null) {
+      model.addAttribute(
+          "relatedRequest", ChangeType.ACCESS_REQUEST.displayNo(permission.grantedByChangeId()));
+    }
   }
 
   private Map<Integer, OffsetDateTime> submissionsOf(Long id) {

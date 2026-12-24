@@ -76,11 +76,11 @@ public class UserPermissionService {
   }
 
   /** R10. */
-  private static boolean isActive(UserPermission permission, Instant now) {
+  static boolean isActive(UserPermission permission, Instant now) {
     return permission.getRevokedAt() == null && permission.getValidUntil().isAfter(now);
   }
 
-  private static UserPermissionResponse toResponse(UserPermission permission, Instant now) {
+  static UserPermissionResponse toResponse(UserPermission permission, Instant now) {
     Instant soon = now.plus(EXPIRES_SOON_DAYS, ChronoUnit.DAYS);
     return new UserPermissionResponse(
         permission.getId(),

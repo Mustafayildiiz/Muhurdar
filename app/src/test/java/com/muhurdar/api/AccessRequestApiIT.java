@@ -99,7 +99,7 @@ class AccessRequestApiIT {
             assertEquals(
                 "ERP.REPORT_VIEW yetkisi otomatik olarak tanımlandı.",
                 closed.get("resultNote").asString()),
-        () -> assertEquals("[]", closed.get("allowedActions").toString()),
+        () -> assertEquals("[\"REVOKE_PERMISSION\"]", closed.get("allowedActions").toString()),
         () ->
             assertEquals(
                 List.of(

@@ -1,4 +1,7 @@
 muhurdar:
+  jobs:
+    # Tests start the job themselves; it must not run between two steps of a test.
+    expiry-cron: "-"
   seed:
     password: Muhurdar123
 

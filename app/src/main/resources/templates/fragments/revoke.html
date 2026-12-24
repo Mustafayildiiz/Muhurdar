@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Confirms that a permission is taken back. action: address, holder: name of the user who has
+     it, permission: UserPermissionResponse, input: AccessRevocationRequest that was refused, with
+     which the dialog opens again. */-->
+<div th:fragment="dialog(action, holder, permission, input)" class="modal fade" id="modal-revoke"
+     tabindex="-1" aria-labelledby="modal-revoke-title" aria-hidden="true" data-dialog
+     th:data-dialog-open="${input != null} ? 'true'" data-testid="modal-revoke">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="${action}">
+      <header th:replace="~{fragments/decision :: dialog-header('modal-revoke-title', #{access.revoke})}"></header>
+      <div class="modal-body md-form">
+        <dl class="md-facts md-modal-facts">
+          <div>
+            <dt th:text="#{access.revoke.user}"></dt>
+            <dd th:text="${holder}" data-testid="revoke-user"></dd>
+          </div>
+          <div>
+            <dt th:text="#{changes.permission}"></dt>
+            <dd th:text="${permission.permission().code()}" data-testid="revoke-permission"></dd>
+          </div>
+          <div>
+            <dt th:text="#{access.revoke.ends}"></dt>
+            <dd data-testid="revoke-valid-until">
+              <time th:replace="~{fragments/change :: date-time(${permission.validUntil()})}"></time>
+            </dd>
+          </div>
+        </dl>
+        <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+            #{access.revoke.notice.title}, #{access.revoke.notice.text}, 'alert-revoke')}"></div>
+        <div th:with="error=${fieldErrors['reason']}">
+          <label th:replace="~{fragments/forms :: label('revoke-reason', #{changes.reason})}"></label>
+          <textarea id="revoke-reason" name="reason" class="form-control" rows="3" maxlength="4000"
+                    th:classappend="${error} ? 'is-invalid'" th:text="${input?.reason}"
+                    aria-required="true" th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'revoke-reason-error'"
+                    data-testid="input-revoke-reason"></textarea>
+          <p th:replace="~{fragments/forms :: error('revoke-reason', ${error})}"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+        <button type="submit" class="btn btn-danger" th:text="#{access.revoke.confirm}"
+                data-testid="btn-revoke-confirm"></button>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

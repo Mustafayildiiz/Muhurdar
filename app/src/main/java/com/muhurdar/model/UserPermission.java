@@ -42,6 +42,10 @@ public class UserPermission {
   @JoinColumn(name = "revoked_by_change_id")
   private Change revokedByChange;
 
+  /** When the scheduled job recorded the end; {@link #validUntil} alone decides about its use. */
+  @Column(name = "expired_at")
+  private Instant expiredAt;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
@@ -101,6 +105,14 @@ public class UserPermission {
 
   public void setRevokedByChange(Change revokedByChange) {
     this.revokedByChange = revokedByChange;
+  }
+
+  public Instant getExpiredAt() {
+    return expiredAt;
+  }
+
+  public void setExpiredAt(Instant expiredAt) {
+    this.expiredAt = expiredAt;
   }
 
   public Instant getCreatedAt() {

@@ -92,7 +92,8 @@ class ChangeServiceTest {
           systemRepository,
           new ChangeActionService(
               new DecisionPolicy(
-                  mock(DelegationResolver.class), mock(AccessRequestDetailRepository.class))),
+                  mock(DelegationResolver.class), mock(AccessRequestDetailRepository.class)),
+              mock(RevocationPolicy.class)),
           new ChangeTransitions(changeRepository, auditService, eventPublisher),
           new ChangeMapperImpl(),
           auditService,

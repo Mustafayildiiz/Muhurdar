@@ -185,7 +185,11 @@ public class ChangeService {
   /** A new record of the user without any content. */
   Change newDraft(ChangeType type) {
     requireCreator();
-    Instant now = clock.instant();
+    return newRecord(type, clock.instant());
+  }
+
+  /** Like {@link #newDraft}, but for whoever the caller has allowed to open the record. */
+  Change newRecord(ChangeType type, Instant now) {
     Change change = new Change();
     change.setType(type);
     change.setStatus(ChangeStatus.DRAFT);
@@ -356,7 +360,7 @@ public class ChangeService {
     return StringUtils.hasText(input) ? input.replace("\r\n", "\n").strip() : null;
   }
 
-  private ChangeDetail toDetail(Change change, SystemChangeDetail systemChange, User user) {
+  ChangeDetail toDetail(Change change, SystemChangeDetail systemChange, User user) {
     AccessRequestDetail accessRequest =
         systemChange == null ? accessRequestRepository.findById(change.getId()).orElse(null) : null;
     boolean plannedAtPassed =

@@ -40,7 +40,7 @@ class PermissionGranter {
   /** Message keys of the result notes. */
   static final List<String> NOTES = List.of(GRANTED, CONFLICT, TOO_LATE);
 
-  private static final String ENTITY_TYPE = "USER_PERMISSION";
+  static final String ENTITY_TYPE = "USER_PERMISSION";
 
   private final AccessRequestDetailRepository accessRequestRepository;
   private final UserRepository userRepository;

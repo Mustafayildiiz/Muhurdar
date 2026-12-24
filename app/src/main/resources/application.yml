@@ -36,6 +36,11 @@ server:
         http-only: true
         same-site: lax
 
+muhurdar:
+  jobs:
+    # Once an hour; "-" turns the job off.
+    expiry-cron: "0 0 * * * *"
+
 management:
   endpoints:
     web:

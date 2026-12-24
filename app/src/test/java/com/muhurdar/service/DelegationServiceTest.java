@@ -200,6 +200,7 @@ class DelegationServiceTest {
     DelegationResponse before = service.end(ID);
 
     assertEquals(NOW, delegation.getEndsAt());
+    assertEquals(NOW, delegation.getClosedAt(), "the scheduled job must not record an expiry");
     assertEquals(
         DelegationStatus.EXPIRED,
         DelegationStatus.at(NOW, delegation.getStartsAt(), delegation.getEndsAt()));
