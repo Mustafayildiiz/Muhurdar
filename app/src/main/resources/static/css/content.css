@@ -479,6 +479,7 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--md-space-2);
 }
 
@@ -536,8 +537,11 @@
   font-weight: 600;
 }
 
-.md-record {
+.md-tabs + .md-panel {
   margin-top: var(--md-space-4);
+}
+
+.md-record {
   padding: 0;
   border-radius: 0;
 }
@@ -952,6 +956,7 @@
 
 .md-diff > tbody > tr > td {
   padding: var(--md-space-2) var(--md-space-3);
+  vertical-align: top;
 }
 
 .md-diff > tbody > tr > .md-diff-before {
