@@ -329,7 +329,7 @@ class ChangeDecisionApiIT {
       for (Long id : ids) {
         HttpResponse<String> detail = client.api("GET", "/api/changes/" + id, user, PASSWORD);
         if (detail.statusCode() == 200
-            && detail.body().contains("\"allowedActions\":[\"APPROVE\",\"REJECT\"]")) {
+            && detail.body().contains("\"allowedActions\":[\"APPROVE\",\"REJECT\"")) {
           offered.add(id);
         }
       }

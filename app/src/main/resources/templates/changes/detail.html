@@ -8,6 +8,8 @@
   <div th:replace="~{fragments/alerts :: toast(#{changes.submitted.title},
       ${submittedChange} ? #{changes.submitted.text(${submittedChange})})}"></div>
   <th:block th:replace="~{fragments/decision :: toasts}"></th:block>
+  <div th:replace="~{fragments/alerts :: toast(#{risk.raised.title},
+      ${raisedChange} ? #{risk.raised.text(${raisedChange})})}"></div>
 
   <div class="md-page-header md-record-header">
     <div>
@@ -55,6 +57,11 @@
     </div>
     <div th:if="${decision}" class="md-page-actions">
       <th:block th:replace="~{fragments/decision :: buttons(${decision}, '', true)}"></th:block>
+      <button th:if="${riskRaise}" type="button" class="btn btn-outline" data-bs-toggle="modal"
+              data-bs-target="#modal-raise-risk" data-testid="btn-raise-risk">
+        <span class="md-icon md-icon-arrow-up" aria-hidden="true"></span>
+        <span th:text="#{risk.raise}"></span>
+      </button>
     </div>
   </div>
 
@@ -63,9 +70,9 @@
     <div th:replace="~{fragments/alerts :: submit-error(
         ${draft} ? #{alert.not_submitted} : #{alert.not_done}, ${apiError}, ${fieldErrors})}"></div>
   </th:block>
-  <!--/* The dialog of a refused rejection shows its error itself. */-->
+  <!--/* The dialogs show the errors of their fields themselves. */-->
   <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done},
-      ${notSubmitted} or ${rejection} ? null : ${apiError})}"></div>
+      ${notSubmitted} or ${rejection} or ${refusedRaise} ? null : ${apiError})}"></div>
   <div th:if="${rejectedStep}" class="alert alert-danger md-alert" data-testid="alert-rejected">
     <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
     <div>
@@ -74,6 +81,26 @@
          th:with="time=${#temporals.format(rejectedStep.decidedAt, #messages.msg('format.date_time'))}"
          th:text="#{changes.rejected.text(${rejectedStep.comment}, ${rejectedStep.actedBy.fullName}, ${time})}"></p>
       <p th:if="${canSubmit}" th:text="#{changes.rejected.next}"></p>
+    </div>
+  </div>
+  <!--/* The risk was raised, and the permission is requested for longer than HIGH allows. */-->
+  <div th:if="${returnedStep}" class="alert alert-warning md-alert"
+       data-testid="alert-returned-risk">
+    <span class="md-icon md-icon-20 md-icon-alert-triangle" aria-hidden="true"></span>
+    <div>
+      <p class="md-alert-title" th:text="#{changes.returned.title(${change.revision})}"></p>
+      <p th:text="#{changes.returned.text}"></p>
+      <p th:if="${returnedStep.comment != null}" class="md-multiline"
+         th:text="#{changes.returned.comment(${returnedStep.comment})}"></p>
+      <p th:if="${canSubmit}" th:text="#{changes.returned.next}"></p>
+    </div>
+  </div>
+  <div th:if="${securityStepAdded}" class="alert alert-warning md-alert"
+       data-testid="alert-risk-raised">
+    <span class="md-icon md-icon-20 md-icon-alert-triangle" aria-hidden="true"></span>
+    <div>
+      <p class="md-alert-title" th:text="#{changes.raised.title}"></p>
+      <p th:text="#{changes.raised.text}"></p>
     </div>
   </div>
   <div th:if="${change.status.name() == 'PENDING_APPROVAL'
@@ -172,6 +199,9 @@
   </div>
   <th:block th:if="${decision}">
     <th:block th:replace="~{fragments/decision :: dialogs('/changes')}"></th:block>
+  </th:block>
+  <th:block th:if="${riskRaise}">
+    <div th:replace="~{fragments/raise-risk :: dialog(${change}, ${riskRaise}, ${refusedRaise})}"></div>
   </th:block>
 </th:block>
 </body>

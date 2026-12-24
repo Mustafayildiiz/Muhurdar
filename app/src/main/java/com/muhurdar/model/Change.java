@@ -41,6 +41,11 @@ public class Change {
   @Column(name = "risk_floor", nullable = false, length = 16)
   private RiskLevel riskFloor;
 
+  /** The level an approver has raised the risk to; null as long as nobody did. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "raised_risk_floor", length = 16)
+  private RiskLevel raisedRiskFloor;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 32)
   private ChangeStatus status;
@@ -124,6 +129,14 @@ public class Change {
 
   public void setRiskFloor(RiskLevel riskFloor) {
     this.riskFloor = riskFloor;
+  }
+
+  public RiskLevel getRaisedRiskFloor() {
+    return raisedRiskFloor;
+  }
+
+  public void setRaisedRiskFloor(RiskLevel raisedRiskFloor) {
+    this.raisedRiskFloor = raisedRiskFloor;
   }
 
   public ChangeStatus getStatus() {

@@ -105,6 +105,7 @@ class TemplateTextsTest {
             SystemAdminController.PERMISSION_TEXTS,
             SodRuleAdminController.TEXTS,
             ChangePageController.TEXTS,
+            ChangePageController.RAISE_TEXTS,
             DecisionHandler.TEXTS,
             DelegationPageController.TEXTS)) {
       keys.addAll(texts.messageKeys());
@@ -120,6 +121,7 @@ class TemplateTextsTest {
     }
     keys.addAll(ChangePageController.CHECKLIST_SUGGESTIONS);
     keys.addAll(List.of("format.date", "format.date_time"));
+    keys.addAll(List.of("changes.form.raised_hint.medium", "changes.form.raised_hint.high"));
     for (RoleMatrixRow row : RoleMatrixRow.ALL) {
       keys.add(row.messageKey());
     }

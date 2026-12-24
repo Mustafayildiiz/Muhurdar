@@ -17,6 +17,7 @@ import java.util.Locale;
  * @param time when the step was decided or voided, or since when it has been waiting for its
  *     decision; null when that is unknown
  * @param delegate who decided in place of the approver; null when nobody did
+ * @param addedByRiskRaise whether the step joined the chain only when the risk became HIGH
  * @param yours whether the step waits for the user who looks at it, as the approver or a delegate
  */
 public record TimelineStep(
@@ -27,6 +28,7 @@ public record TimelineStep(
     OffsetDateTime time,
     String delegate,
     String comment,
+    boolean addedByRiskRaise,
     boolean yours) {
 
   /** How a step is shown: icon, colours and text (Figma, approval-step). */
@@ -96,6 +98,7 @@ public record TimelineStep(
         time,
         step.actedAsDelegate() ? step.actedBy().fullName() : null,
         step.comment(),
+        step.addedByRiskRaise(),
         yours);
   }
 

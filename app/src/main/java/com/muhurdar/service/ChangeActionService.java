@@ -5,6 +5,7 @@ import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Change;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.RiskLevel;
 import com.muhurdar.model.User;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,9 @@ public class ChangeActionService {
     if (decisionPolicy.turnOf(change, steps, user).isAllowed()) {
       actions.add(ChangeAction.APPROVE);
       actions.add(ChangeAction.REJECT);
+      if (change.getRiskLevel().isLowerThan(RiskLevel.HIGH)) {
+        actions.add(ChangeAction.RAISE_RISK);
+      }
     }
     return List.copyOf(actions);
   }

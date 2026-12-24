@@ -1,6 +1,7 @@
 package com.muhurdar.support;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,15 +48,25 @@ public class ChangeFixture {
   }
 
   public Long accessRequest(String requester, String targetUser, String permission) {
-    Long id = change("ACCESS_REQUEST", requester, "Yetki talebi", "DRAFT", "HIGH", CREATED);
+    return accessRequest(requester, targetUser, permission, "HIGH", LocalDate.of(2027, 1, 20));
+  }
+
+  public Long accessRequest(
+      String requester,
+      String targetUser,
+      String permission,
+      String riskLevel,
+      LocalDate validUntil) {
+    Long id = change("ACCESS_REQUEST", requester, "Yetki talebi", "DRAFT", riskLevel, CREATED);
     jdbcTemplate.update(
         "INSERT INTO access_request_details"
             + " (change_id, target_user_id, permission_id, valid_until, reason)"
             + " VALUES (?, (SELECT id FROM users WHERE username = ?),"
-            + " (SELECT id FROM permissions WHERE code = ?), DATE '2027-01-20', 'Ay sonu')",
+            + " (SELECT id FROM permissions WHERE code = ?), ?, 'Ay sonu')",
         id,
         targetUser,
-        permission);
+        permission,
+        validUntil);
     return id;
   }
 

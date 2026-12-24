@@ -47,6 +47,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
@@ -62,6 +63,7 @@ class ChangeDecisionServiceTest {
   private final ChangeRepository changeRepository = mock(ChangeRepository.class);
   private final ApprovalStepRepository stepRepository = mock(ApprovalStepRepository.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final ChangeDecisionService service =
       new ChangeDecisionService(
           currentUser,
@@ -71,6 +73,7 @@ class ChangeDecisionServiceTest {
           stepRepository,
           new ChangeMapperImpl(),
           auditService,
+          eventPublisher,
           new MutableClock(NOW));
 
   private final User requester = user(1L, Role.EMPLOYEE);
@@ -201,6 +204,22 @@ class ChangeDecisionServiceTest {
             ID,
             null,
             Map.of("reason", "REJECTED", "newRevision", 3));
+    verify(eventPublisher)
+        .publishEvent(
+            new ChangeReturnedToDraftEvent(ID, ChangeReturnedToDraftEvent.Reason.REJECTED));
+  }
+
+  @Test
+  void decisionKeepsTheCommentOfARaisedRisk() {
+    first.setComment("Riski yükselttim");
+    service.approve(ID, request("Uygun"));
+    assertEquals("Riski yükselttim\nUygun", first.getComment());
+
+    approved(first, manager);
+    second.setComment("Riski yükselttim");
+    signIn(owner);
+    service.approve(ID, request(null));
+    assertEquals("Riski yükselttim", second.getComment());
   }
 
   @Test
@@ -258,9 +277,9 @@ class ChangeDecisionServiceTest {
     PageRequest page = PageRequest.of(0, 100);
     when(stepRepository.findDecidable(3L, Set.of(Role.MANAGER), NOW, page))
         .thenReturn(new PageImpl<>(List.of(first), page, 1));
-    when(stepRepository.findByChangeIdInAndDecisionOrderByStepOrderAsc(
-            List.of(ID), Decision.PENDING))
+    when(stepRepository.findByChangeIdInOrderByStepOrderAsc(List.of(ID)))
         .thenReturn(List.of(first, second, third));
+    first.setCreatedAt(NOW.minusSeconds(60));
 
     PageResponse<PendingApproval> inbox = service.pending(PageRequest.of(0, 500));
 
@@ -271,24 +290,34 @@ class ChangeDecisionServiceTest {
         () -> assertEquals(31L, row.step().id()),
         () -> assertEquals(2L, row.asDelegateFor().id()),
         () -> assertEquals(VERSION, row.version()),
+        () -> assertEquals(NOW.minusSeconds(60), row.waitingSince().toInstant()),
         () -> assertEquals(Role.SYSTEM_OWNER, row.nextRole()));
   }
 
   @Test
   void inboxShowsOwnStepsWithoutADelegator() {
+    ApprovalStep older = step(21L, 2, Role.SYSTEM_OWNER, owner);
+    older.setChange(change);
+    older.setRevision(1);
+    older.setDecidedAt(NOW);
+    first.setDecidedAt(NOW.minusSeconds(90));
+    second.setDecidedAt(NOW.minusSeconds(30));
+    approved(first, manager);
+    approved(second, owner);
+    third.setCreatedAt(NOW.minusSeconds(120));
     signIn(security);
     PageRequest page = PageRequest.of(0, 20);
     when(stepRepository.findDecidable(5L, Set.of(Role.SECURITY), NOW, page))
         .thenReturn(new PageImpl<>(List.of(third), page, 1));
-    when(stepRepository.findByChangeIdInAndDecisionOrderByStepOrderAsc(
-            List.of(ID), Decision.PENDING))
-        .thenReturn(List.of(third));
+    when(stepRepository.findByChangeIdInOrderByStepOrderAsc(List.of(ID)))
+        .thenReturn(List.of(first, older, second, third));
     when(stepRepository.countDecidable(5L, Set.of(Role.SECURITY), NOW)).thenReturn(4L);
 
     PendingApproval row = service.pending(page).content().getFirst();
 
     assertNull(row.asDelegateFor());
     assertNull(row.nextRole());
+    assertEquals(NOW.minusSeconds(30), row.waitingSince().toInstant(), "since the step before it");
     assertEquals(4L, service.pendingCount());
   }
 
@@ -297,9 +326,7 @@ class ChangeDecisionServiceTest {
     PageRequest page = PageRequest.of(0, 20);
     when(stepRepository.findDecidable(2L, Set.of(Role.MANAGER), NOW, page))
         .thenReturn(new PageImpl<>(List.of(first), page, 1));
-    when(stepRepository.findByChangeIdInAndDecisionOrderByStepOrderAsc(
-            List.of(ID), Decision.PENDING))
-        .thenReturn(List.of());
+    when(stepRepository.findByChangeIdInOrderByStepOrderAsc(List.of(ID))).thenReturn(List.of());
 
     assertNull(service.pending(page).content().getFirst().nextRole());
   }

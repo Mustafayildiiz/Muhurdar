@@ -1,6 +1,7 @@
 /*
- * System change form: explains the risk floor of the chosen system and adds checklist items. The
- * server checks the risk again, and it also accepts an item that was typed but not added.
+ * System change form: explains the risk floor and adds checklist items. The floor is the risk of the
+ * chosen system or the level an approver has raised the record to. The server checks the risk again,
+ * and it also accepts an item that was typed but not added.
  */
 (function () {
   'use strict';
@@ -20,10 +21,18 @@
     })
   );
 
+  // -1 where there is no level.
+  var raisedFloor = LEVELS.indexOf(risk.getAttribute('data-raised-floor'));
+
+  function systemFloor() {
+    return LEVELS.indexOf(system.selectedOptions[0].getAttribute('data-risk'));
+  }
+
   function applyFloor() {
-    var chosen = system.selectedOptions[0];
-    var floor = LEVELS.indexOf(chosen.getAttribute('data-risk'));
-    hint.textContent = chosen.getAttribute('data-risk-hint');
+    var floor = Math.max(systemFloor(), raisedFloor);
+    hint.textContent = raisedFloor > systemFloor()
+      ? risk.getAttribute('data-raised-hint')
+      : system.selectedOptions[0].getAttribute('data-risk-hint');
     labels.forEach(function (label, option) {
       var level = LEVELS.indexOf(option.value);
       option.disabled = level >= 0 && level < floor;
@@ -41,7 +50,7 @@
   system.addEventListener('change', function () {
     applyFloor();
     if (!picked || risk.selectedOptions[0].disabled) {
-      risk.value = system.selectedOptions[0].getAttribute('data-risk') || '';
+      risk.value = LEVELS[Math.max(systemFloor(), raisedFloor)] || '';
       picked = false;
     }
   });

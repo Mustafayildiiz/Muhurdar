@@ -47,7 +47,8 @@ class ApproverResolver {
     return Optional.ofNullable(manager);
   }
 
-  private Optional<User> leastLoaded(Role role, Set<Long> excluded) {
+  /** Whoever has the role and the fewest open steps. */
+  Optional<User> leastLoaded(Role role, Set<Long> excluded) {
     return userRepository.findByLeastPendingSteps(role, excluded, Limit.of(1)).stream().findFirst();
   }
 

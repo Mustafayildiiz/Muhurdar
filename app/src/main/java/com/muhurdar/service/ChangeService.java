@@ -36,6 +36,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -139,6 +140,12 @@ public class ChangeService {
     User user = currentUser.require();
     Change change = requireVisible(id, user);
     return toDetail(change, systemChangeRepository.findById(id).orElse(null), user);
+  }
+
+  /** The level an approver has raised the risk of the record to; empty when nobody did. */
+  @Transactional(readOnly = true)
+  public Optional<RiskLevel> raisedRiskFloor(Long id) {
+    return Optional.ofNullable(requireVisible(id, currentUser.require()).getRaisedRiskFloor());
   }
 
   /** The record, or {@code NOT_FOUND} when it does not exist or the user may not see it. */
@@ -247,7 +254,7 @@ public class ChangeService {
         systemRepository
             .findById(request.targetSystemId())
             .orElseThrow(() -> new BusinessException(ErrorCode.TARGET_SYSTEM_NOT_FOUND));
-    RiskLevel floor = system.getRiskLevel();
+    RiskLevel floor = floorOf(change, system);
     if (request.riskLevel().isLowerThan(floor)) {
       throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
     }
@@ -260,6 +267,14 @@ public class ChangeService {
     detail.setSteps(textOf(request.steps()));
     detail.setBackoutPlan(textOf(request.backoutPlan()));
     detail.setChecklist(request.checklist().stream().map(String::strip).toList());
+  }
+
+  /** The risk of the system, unless an approver has raised the one of the record further. */
+  private static RiskLevel floorOf(Change change, TargetSystem system) {
+    RiskLevel raised = change.getRaisedRiskFloor();
+    return raised != null && system.getRiskLevel().isLowerThan(raised)
+        ? raised
+        : system.getRiskLevel();
   }
 
   private static Instant plannedAt(OffsetDateTime plannedAt, Instant now) {

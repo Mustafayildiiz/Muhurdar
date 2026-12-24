@@ -22,6 +22,10 @@
         </span>
         <span class="md-step-approver" th:text="${step.approver.fullName}"></span>
       </p>
+      <p th:if="${step.addedByRiskRaise}" class="md-step-added">
+        <span class="md-icon md-icon-12 md-icon-shield-check" aria-hidden="true"></span>
+        <span th:text="#{changes.step.added}"></span>
+      </p>
       <p class="md-step-state"
          th:with="state=${!step.yours} ? #{${step.state.messageKey}}
              : (${step.approver.username == shell.username} ? #{changes.step.yours} : #{changes.step.yours_as_delegate})"

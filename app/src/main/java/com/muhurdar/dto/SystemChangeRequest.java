@@ -33,7 +33,7 @@ public record SystemChangeRequest(
   public static final int CHECKLIST_ITEM_LENGTH = 200;
 
   /** PostgreSQL texts cannot hold the NUL character. */
-  private static final String STORABLE = "[^\\x00]*";
+  static final String STORABLE = "[^\\x00]*";
 
   public SystemChangeRequest {
     checklist = checklist == null ? List.of() : checklist;

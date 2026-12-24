@@ -2,7 +2,9 @@ package com.muhurdar.service;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -155,6 +157,54 @@ class ApprovalChainFactoryTest {
 
     otherOwner.setActive(false);
     assertNoApprover(owner, RiskLevel.LOW);
+  }
+
+  @Test
+  @Tag("R9")
+  void raisedRiskAddsASecurityStepToTheEnd() {
+    Change change = change(employee, RiskLevel.MEDIUM);
+    change.setRevision(2);
+    List<ApprovalStep> chain = factory.create(change, employee, system);
+
+    ApprovalStep added = factory.securityStep(change, employee, chain, manager);
+
+    assertAll(
+        () -> assertEquals(3, added.getStepOrder()),
+        () -> assertEquals(2, added.getRevision()),
+        () -> assertEquals(change, added.getChange()),
+        () -> assertEquals(Role.SECURITY, added.getRequiredRole()),
+        () -> assertEquals(security, added.getApprover()),
+        () -> assertEquals(Decision.PENDING, added.getDecision()),
+        () -> assertEquals(NOW, added.getCreatedAt()),
+        () -> assertTrue(added.isAddedByRiskRaise()),
+        () -> assertFalse(chain.getLast().isAddedByRiskRaise()));
+  }
+
+  /** Everyone else who could have the added step is part of the record or its chain already. */
+  @Test
+  @Tag("R1")
+  @Tag("R9")
+  void addedStepGoesToSomebodyNew() {
+    User raisingDelegate = user(8L, null, Role.SECURITY);
+    User decidingDelegate = user(9L, null, Role.SECURITY);
+    List.of(employee, otherOwner, manager, owner).forEach(user -> addRole(user, Role.SECURITY));
+    byWorkload.remove(security);
+    byWorkload.add(security);
+    otherSecurity.setActive(false);
+    Change change = change(employee, RiskLevel.LOW);
+    List<ApprovalStep> chain = factory.create(change, otherOwner, system);
+    assertEquals(List.of(manager, owner), approvers(chain));
+    chain.getFirst().setActedBy(decidingDelegate);
+
+    assertEquals(
+        security, factory.securityStep(change, otherOwner, chain, raisingDelegate).getApprover());
+
+    security.setActive(false);
+    BusinessException exception =
+        assertThrows(
+            BusinessException.class,
+            () -> factory.securityStep(change, otherOwner, chain, raisingDelegate));
+    assertEquals(ErrorCode.APPROVER_NOT_FOUND, exception.getErrorCode());
   }
 
   private void assertNoApprover(User requester, RiskLevel risk) {

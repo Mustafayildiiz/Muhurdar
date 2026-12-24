@@ -73,8 +73,10 @@ public class DecisionHandler {
 
   /** Browsers send two characters for a line break that the field has counted as one. */
   private static DecisionRequest withPlainLines(DecisionRequest input) {
-    String comment = input.comment();
-    return new DecisionRequest(
-        input.version(), comment == null ? null : comment.replace("\r\n", "\n"));
+    return new DecisionRequest(input.version(), withPlainLines(input.comment()));
+  }
+
+  static String withPlainLines(String comment) {
+    return comment == null ? null : comment.replace("\r\n", "\n");
   }
 }

@@ -6,6 +6,7 @@ import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.PendingApproval;
 import com.muhurdar.service.ChangeDecisionService;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
@@ -30,16 +31,22 @@ public class ApprovalPageController {
   /**
    * A line of the inbox.
    *
+   * @param waitingSince since when it has been the turn of this step
    * @param delegator whom the user stands in for; null for the user's own steps
    */
   public record ApprovalRow(
-      ChangeSummary change, ChangeLabel type, DecisionTarget target, String delegator) {
+      ChangeSummary change,
+      ChangeLabel type,
+      DecisionTarget target,
+      OffsetDateTime waitingSince,
+      String delegator) {
 
     static ApprovalRow of(PendingApproval pending) {
       return new ApprovalRow(
           pending.change(),
           ChangeLabel.of(pending.change().type()),
           DecisionTarget.of(pending),
+          pending.waitingSince(),
           pending.asDelegateFor() == null ? null : pending.asDelegateFor().fullName());
     }
   }

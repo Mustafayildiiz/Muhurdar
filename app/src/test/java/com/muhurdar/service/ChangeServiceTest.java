@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -265,6 +266,43 @@ class ChangeServiceTest {
   }
 
   @Test
+  void raisedRiskStaysTheFloorWhateverTheSystem() {
+    change.setRiskLevel(RiskLevel.MEDIUM);
+    change.setRiskFloor(RiskLevel.MEDIUM);
+    change.setRaisedRiskFloor(RiskLevel.MEDIUM);
+
+    assertRejected(
+        ErrorCode.RISK_BELOW_FLOOR, () -> service.updateSystemChange(ID, edit(LOW_SYSTEM, "LOW")));
+    service.updateSystemChange(ID, edit(MEDIUM_SYSTEM, "HIGH"));
+    clearInvocations(auditService);
+    assertRejected(
+        ErrorCode.RISK_BELOW_FLOOR, () -> service.updateSystemChange(ID, edit(LOW_SYSTEM, "LOW")));
+
+    service.updateSystemChange(ID, edit(LOW_SYSTEM, "MEDIUM"));
+    assertEquals(RiskLevel.MEDIUM, change.getRiskFloor());
+    assertEquals(Optional.of(RiskLevel.MEDIUM), service.raisedRiskFloor(ID));
+  }
+
+  @Test
+  void systemMayBeRiskierThanTheRaisedFloor() {
+    change.setRaisedRiskFloor(RiskLevel.LOW);
+
+    assertRejected(
+        ErrorCode.RISK_BELOW_FLOOR,
+        () -> service.updateSystemChange(ID, edit(MEDIUM_SYSTEM, "LOW")));
+  }
+
+  @Test
+  void floorFollowsTheSystemWhenNobodyRaisedTheRisk() {
+    service.updateSystemChange(ID, edit(MEDIUM_SYSTEM, "MEDIUM"));
+    assertEquals(RiskLevel.MEDIUM, change.getRiskFloor());
+
+    service.updateSystemChange(ID, edit(LOW_SYSTEM, "LOW"));
+    assertEquals(RiskLevel.LOW, change.getRiskFloor());
+    assertEquals(Optional.empty(), service.raisedRiskFloor(ID));
+  }
+
+  @Test
   void savingWithoutAChangeLeavesNoTrace() {
     SystemChangeRequest same =
         new SystemChangeRequest(
@@ -387,6 +425,11 @@ class ChangeServiceTest {
   private static SystemChangeRequest request(Long system, String risk) {
     return new SystemChangeRequest(
         "Yeni", "Metin", system, null, null, null, null, RiskLevel.valueOf(risk), 3L);
+  }
+
+  private static SystemChangeRequest edit(Long system, String risk) {
+    return new SystemChangeRequest(
+        "Bakım", null, system, null, null, List.of(), null, RiskLevel.valueOf(risk), 3L);
   }
 
   private static SystemChangeRequest plannedAt(OffsetDateTime plannedAt) {
