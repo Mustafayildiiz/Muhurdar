@@ -15,7 +15,10 @@ import com.muhurdar.support.HttpTestClient;
 import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -28,6 +31,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.util.HtmlUtils;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -280,6 +284,38 @@ class ChangeLifecyclePagesIT {
     assertTrue(has(page(id), "btn-start"), planned);
   }
 
+  /** A browser sends other line ends than the API stores, and all fields of the form. */
+  @Test
+  @Tag("R4")
+  void sendingTheUntouchedFormKeepsTheApprovals() throws Exception {
+    HttpResponse<String> created =
+        client.postJson(
+            "/api/changes",
+            "emp1",
+            HttpTestClient.SEED_PASSWORD,
+            """
+            {"title": "Bakım \\"A&B\\"", "description": "İlk satır\\nİkinci <satır>",
+             "targetSystemId": %d, "steps": "1. Durdur\\n2. Yükselt\\n\\n3. Başlat",
+             "backoutPlan": "Yedekten dön\\nSına", "checklist": ["Özel madde", "Yedek alındı"],
+             "plannedAt": "2030-01-05T22:00:00+03:00", "riskLevel": "MEDIUM"}
+            """
+                .formatted(systemId()));
+    assertEquals(201, created.statusCode(), created.body());
+    Long id = jdbcTemplate.queryForObject("SELECT max(id) FROM changes", Long.class);
+    api(id, "submit", "emp1");
+    api(id, "approve", "mgr1");
+    api(id, "approve", "owner1");
+    long version = versionOf(id);
+    signIn("emp1");
+
+    String fields = untouchedFields(client.get(CHANGES + id + "/edit").body());
+    assertTrue(fields.contains("1.+Durdur%0D%0A2."), fields);
+    assertRedirected(id, client.postForm(CHANGES + id + "/edit", fields));
+
+    assertTrue(has(page(id), "btn-start"));
+    assertEquals(version, versionOf(id));
+  }
+
   @Test
   @Tag("R4")
   void historyShowsTheRevisionsAndTheirDifference() throws Exception {
@@ -405,9 +441,49 @@ class ChangeLifecyclePagesIT {
                         .map(ChangeLifecyclePagesIT::encoded)
                         .toArray())
             + "&targetSystemId="
-            + jdbcTemplate.queryForObject(
-                "SELECT id FROM target_systems WHERE name = ?", Long.class, CRM)
+            + systemId()
             + fields);
+  }
+
+  private Long systemId() {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM target_systems WHERE name = ?", Long.class, CRM);
+  }
+
+  /** What a browser sends when the form of a record is saved as it was opened. */
+  private static String untouchedFields(String page) {
+    int inside = page.indexOf("id=\"change-system\"");
+    String form =
+        page.substring(page.lastIndexOf("<form", inside), page.indexOf("</form>", inside))
+            .replaceAll("(?s)<template.*?</template>", "");
+    List<String> fields = new ArrayList<>();
+    Matcher input = Pattern.compile("<input\\b[^>]*>").matcher(form);
+    while (input.find()) {
+      String tag = input.group();
+      if (!tag.contains("type=\"checkbox\"") || tag.contains(" checked")) {
+        fields.add(field(tag, attribute(tag, "value")));
+      }
+    }
+    Matcher area = Pattern.compile("(?s)(<textarea\\b[^>]*>)(.*?)</textarea>").matcher(form);
+    while (area.find()) {
+      fields.add(field(area.group(1), area.group(2).replace("\n", "\r\n")));
+    }
+    Matcher select = Pattern.compile("(?s)(<select\\b[^>]*>)(.*?)</select>").matcher(form);
+    while (select.find()) {
+      Matcher option = Pattern.compile("<option\\b[^>]*\\sselected[^>]*>").matcher(select.group(2));
+      assertTrue(option.find(), select.group(1));
+      fields.add(field(select.group(1), attribute(option.group(), "value")));
+    }
+    return String.join("&", fields);
+  }
+
+  private static String field(String tag, String value) {
+    return attribute(tag, "name") + "=" + encoded(HtmlUtils.htmlUnescape(value));
+  }
+
+  private static String attribute(String tag, String name) {
+    Matcher matcher = Pattern.compile("\\s" + name + "=\"([^\"]*)\"").matcher(tag);
+    return matcher.find() ? matcher.group(1) : "";
   }
 
   private static String encoded(String value) {
