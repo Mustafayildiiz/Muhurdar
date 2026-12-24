@@ -1,7 +1,5 @@
 package com.muhurdar.service;
 
-import static com.muhurdar.core.clock.ClockConfig.ISTANBUL_ZONE;
-
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.security.CurrentUser;
@@ -19,8 +17,6 @@ import com.muhurdar.repository.AccessRequestDetailRepository;
 import com.muhurdar.repository.ApprovalStepRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -33,14 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RiskRaiseService {
 
-  /** R11: a permission of high risk is granted for this many days at most. */
-  private static final int MAX_DAYS_HIGH_RISK = 30;
-
   private final CurrentUser currentUser;
   private final ChangeService changeService;
   private final ChangeDecisionService decisionService;
   private final ChangeTransitions transitions;
   private final ApprovalChainFactory chainFactory;
+  private final AccessDurationPolicy durationPolicy;
   private final AccessRequestDetailRepository accessRequestRepository;
   private final ApprovalStepRepository stepRepository;
   private final AuditService auditService;
@@ -52,6 +46,7 @@ public class RiskRaiseService {
       ChangeDecisionService decisionService,
       ChangeTransitions transitions,
       ApprovalChainFactory chainFactory,
+      AccessDurationPolicy durationPolicy,
       AccessRequestDetailRepository accessRequestRepository,
       ApprovalStepRepository stepRepository,
       AuditService auditService,
@@ -61,6 +56,7 @@ public class RiskRaiseService {
     this.decisionService = decisionService;
     this.transitions = transitions;
     this.chainFactory = chainFactory;
+    this.durationPolicy = durationPolicy;
     this.accessRequestRepository = accessRequestRepository;
     this.stepRepository = stepRepository;
     this.auditService = auditService;
@@ -126,7 +122,7 @@ public class RiskRaiseService {
     AccessRequestDetail accessRequest = accessRequestOf(change);
     return new RiskRaiseOutlook(
         Arrays.stream(RiskLevel.values()).filter(change.getRiskLevel()::isLowerThan).toList(),
-        accessRequest == null ? null : requestedDays(accessRequest),
+        accessRequest == null ? null : durationPolicy.daysUntil(accessRequest.getValidUntil()),
         isTooLongForHighRisk(accessRequest));
   }
 
@@ -143,11 +139,7 @@ public class RiskRaiseService {
   }
 
   private boolean isTooLongForHighRisk(AccessRequestDetail accessRequest) {
-    return accessRequest != null && requestedDays(accessRequest) > MAX_DAYS_HIGH_RISK;
-  }
-
-  private long requestedDays(AccessRequestDetail accessRequest) {
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ISTANBUL_ZONE);
-    return ChronoUnit.DAYS.between(today, accessRequest.getValidUntil());
+    return accessRequest != null
+        && durationPolicy.isTooLong(accessRequest.getValidUntil(), RiskLevel.HIGH);
   }
 }

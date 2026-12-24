@@ -40,9 +40,9 @@ public class ChangeActionService {
     return switch (change.getStatus()) {
       // Submitting is also offered for an incomplete draft: it tells what is missing.
       case DRAFT ->
-          systemChange
-              ? List.of(ChangeAction.EDIT, ChangeAction.SUBMIT, ChangeAction.CANCEL)
-              : List.of(ChangeAction.SUBMIT, ChangeAction.CANCEL);
+          change.getType() == ChangeType.ACCESS_REVOKE
+              ? List.of(ChangeAction.SUBMIT, ChangeAction.CANCEL)
+              : List.of(ChangeAction.EDIT, ChangeAction.SUBMIT, ChangeAction.CANCEL);
       case PENDING_APPROVAL -> List.of(ChangeAction.CANCEL);
       case APPROVED ->
           systemChange

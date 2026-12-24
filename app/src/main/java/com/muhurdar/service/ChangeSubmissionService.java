@@ -5,8 +5,10 @@ import static com.muhurdar.core.clock.ClockConfig.ISTANBUL_ZONE;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.exception.FieldValidationError;
+import com.muhurdar.core.exception.InvalidFieldException;
 import com.muhurdar.core.exception.MissingFieldsException;
 import com.muhurdar.core.security.CurrentUser;
+import com.muhurdar.dto.AccessRequestRequest;
 import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.SystemChangeRequest;
@@ -44,12 +46,15 @@ public class ChangeSubmissionService {
 
   private final CurrentUser currentUser;
   private final ChangeService changeService;
+  private final AccessRequestService accessRequestService;
   private final ChangeRepository changeRepository;
   private final SystemChangeDetailRepository systemChangeRepository;
   private final AccessRequestDetailRepository accessRequestRepository;
   private final ApprovalStepRepository approvalStepRepository;
   private final ChangeRevisionRepository revisionRepository;
   private final ApprovalChainFactory chainFactory;
+  private final AccessDurationPolicy durationPolicy;
+  private final SodPolicy sodPolicy;
   private final ChangeMapper mapper;
   private final AuditService auditService;
   private final Clock clock;
@@ -57,23 +62,29 @@ public class ChangeSubmissionService {
   public ChangeSubmissionService(
       CurrentUser currentUser,
       ChangeService changeService,
+      AccessRequestService accessRequestService,
       ChangeRepository changeRepository,
       SystemChangeDetailRepository systemChangeRepository,
       AccessRequestDetailRepository accessRequestRepository,
       ApprovalStepRepository approvalStepRepository,
       ChangeRevisionRepository revisionRepository,
       ApprovalChainFactory chainFactory,
+      AccessDurationPolicy durationPolicy,
+      SodPolicy sodPolicy,
       ChangeMapper mapper,
       AuditService auditService,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
+    this.accessRequestService = accessRequestService;
     this.changeRepository = changeRepository;
     this.systemChangeRepository = systemChangeRepository;
     this.accessRequestRepository = accessRequestRepository;
     this.approvalStepRepository = approvalStepRepository;
     this.revisionRepository = revisionRepository;
     this.chainFactory = chainFactory;
+    this.durationPolicy = durationPolicy;
+    this.sodPolicy = sodPolicy;
     this.mapper = mapper;
     this.auditService = auditService;
     this.clock = clock;
@@ -99,6 +110,9 @@ public class ChangeSubmissionService {
     // The system or permission may have become riskier since the draft was saved.
     if (change.getRiskLevel().isLowerThan(subject.floor())) {
       throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
+    }
+    if (change.getType() == ChangeType.ACCESS_REQUEST) {
+      requireGrantable(change, accessRequestOf(change));
     }
     List<ApprovalStep> steps = chainFactory.create(change, subject.person(), subject.system());
 
@@ -128,14 +142,30 @@ public class ChangeSubmissionService {
     return submit(draft.id(), draft.version());
   }
 
+  /** Creates an access request and submits it; when that fails, no draft is left behind. */
+  @Transactional
+  public ChangeDetail createAndSubmit(AccessRequestRequest request) {
+    ChangeDetail draft = accessRequestService.create(request);
+    return submit(draft.id(), draft.version());
+  }
+
   /**
    * Saves a record and submits it; when that fails, the record stays as it was. An approved record
    * whose content stays the same keeps its approvals, so there is nothing to submit.
    */
   @Transactional
   public ChangeDetail updateAndSubmit(Long id, SystemChangeRequest request) {
-    ChangeDetail saved = changeService.updateSystemChange(id, request);
-    return saved.status() == ChangeStatus.APPROVED ? saved : submit(id, saved.version());
+    return submitUnlessApproved(changeService.updateSystemChange(id, request));
+  }
+
+  /** Like {@link #updateAndSubmit(Long, SystemChangeRequest)} for an access request. */
+  @Transactional
+  public ChangeDetail updateAndSubmit(Long id, AccessRequestRequest request) {
+    return submitUnlessApproved(accessRequestService.update(id, request));
+  }
+
+  private ChangeDetail submitUnlessApproved(ChangeDetail saved) {
+    return saved.status() == ChangeStatus.APPROVED ? saved : submit(saved.id(), saved.version());
   }
 
   /**
@@ -183,6 +213,23 @@ public class ChangeSubmissionService {
     }
   }
 
+  /**
+   * Whether the permission could be granted now. Since the draft was saved, days have passed, the
+   * risk may have been raised (R11) or the target user may have got another permission (R8).
+   */
+  private void requireGrantable(Change change, AccessRequestDetail detail) {
+    if (!detail.getTargetUser().isActive()) {
+      throw new InvalidFieldException(
+          AccessRequestService.TARGET_USER_ID, AccessRequestService.UNKNOWN);
+    }
+    durationPolicy.require(detail.getValidUntil(), change.getRiskLevel());
+    if (sodPolicy
+        .conflictOf(detail.getTargetUser(), detail.getPermission(), clock.instant())
+        .isPresent()) {
+      throw new BusinessException(ErrorCode.SOD_CONFLICT);
+    }
+  }
+
   private Subject subjectOf(Change change) {
     Map<String, Object> details = new LinkedHashMap<>();
     if (change.getType() == ChangeType.SYSTEM_CHANGE) {
@@ -195,10 +242,7 @@ public class ChangeSubmissionService {
       details.put("checklist", List.copyOf(detail.getChecklist()));
       return new Subject(change.getRequester(), system, system.getRiskLevel(), details);
     }
-    AccessRequestDetail detail =
-        accessRequestRepository
-            .findById(change.getId())
-            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    AccessRequestDetail detail = accessRequestOf(change);
     details.put("targetUserId", detail.getTargetUser().getId());
     details.put("targetUser", detail.getTargetUser().getFullName());
     details.put("permissionId", detail.getPermission().getId());
@@ -210,6 +254,12 @@ public class ChangeSubmissionService {
         detail.getPermission().getSystem(),
         detail.getPermission().getRiskLevel(),
         details);
+  }
+
+  private AccessRequestDetail accessRequestOf(Change change) {
+    return accessRequestRepository
+        .findById(change.getId())
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
   }
 
   private SystemChangeDetail systemChangeOf(Change change) {

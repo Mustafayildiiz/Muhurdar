@@ -151,6 +151,12 @@ public class ChangeService {
     return Optional.ofNullable(requireVisible(id, currentUser.require()).getRaisedRiskFloor());
   }
 
+  /** What kind of record it is; decides what an edit of it has to contain. */
+  @Transactional(readOnly = true)
+  public ChangeType typeOf(Long id) {
+    return requireVisible(id, currentUser.require()).getType();
+  }
+
   /** The record, or {@code NOT_FOUND} when it does not exist or the user may not see it. */
   Change requireVisible(Long id, User user) {
     return changeRepository
@@ -161,27 +167,41 @@ public class ChangeService {
   /** Creates the draft of a system change. */
   @Transactional
   public ChangeDetail createSystemChange(SystemChangeRequest request) {
-    currentUser.requireAnyRole(Role.EMPLOYEE, Role.MANAGER, Role.SYSTEM_OWNER, Role.SECURITY);
-    User requester = currentUser.require();
-    Instant now = clock.instant();
-    Change change = new Change();
-    change.setType(ChangeType.SYSTEM_CHANGE);
-    change.setStatus(ChangeStatus.DRAFT);
-    change.setRequester(requester);
-    change.setCreatedAt(now);
-    change.setUpdatedAt(now);
+    Change change = newDraft(ChangeType.SYSTEM_CHANGE);
     SystemChangeDetail detail = new SystemChangeDetail();
-    apply(request, change, detail, now);
+    apply(request, change, detail, change.getCreatedAt());
     changeRepository.save(change);
     detail.setChange(change);
     systemChangeRepository.saveAndFlush(detail);
+    recordCreation(change);
+    return toDetail(change, detail, change.getRequester());
+  }
+
+  /** Only some roles may open records (docs/06). */
+  void requireCreator() {
+    currentUser.requireAnyRole(Role.EMPLOYEE, Role.MANAGER, Role.SYSTEM_OWNER, Role.SECURITY);
+  }
+
+  /** A new record of the user without any content. */
+  Change newDraft(ChangeType type) {
+    requireCreator();
+    Instant now = clock.instant();
+    Change change = new Change();
+    change.setType(type);
+    change.setStatus(ChangeStatus.DRAFT);
+    change.setRequester(currentUser.require());
+    change.setCreatedAt(now);
+    change.setUpdatedAt(now);
+    return change;
+  }
+
+  void recordCreation(Change change) {
     Map<String, Object> created = new LinkedHashMap<>();
     created.put("type", change.getType().name());
     created.put(TITLE, change.getTitle());
     created.put(RISK_LEVEL, change.getRiskLevel().name());
     created.put(RISK_FLOOR, change.getRiskFloor().name());
     auditService.record(AuditAction.CHANGE_CREATED, ENTITY_TYPE, change.getId(), null, created);
-    return toDetail(change, detail, requester);
   }
 
   /**
@@ -191,34 +211,53 @@ public class ChangeService {
   @Transactional
   public ChangeDetail updateSystemChange(Long id, SystemChangeRequest request) {
     User user = currentUser.require();
-    Change change = lockForRequester(id, user);
-    if (change.getStatus() == ChangeStatus.PENDING_APPROVAL) {
-      throw new BusinessException(ErrorCode.PENDING_EDIT_FORBIDDEN);
-    }
-    boolean approved = change.getStatus() == ChangeStatus.APPROVED;
-    if ((change.getStatus() != ChangeStatus.DRAFT && !approved)
-        || change.getType() != ChangeType.SYSTEM_CHANGE) {
-      throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
-    }
-    requireVersion(change, request.version());
+    Change change = lockForEdit(id, user, ChangeType.SYSTEM_CHANGE, request.version());
     SystemChangeDetail detail =
         systemChangeRepository.findById(id).orElseThrow(ChangeService::notFound);
     Instant now = clock.instant();
     Map<String, Object> before = snapshot(change, detail);
     apply(request, change, detail, now);
-    AuditDiff diff = AuditDiffHelper.diff(before, snapshot(change, detail));
-    if (!diff.newValue().isEmpty()) {
-      Map<String, Object> changed = new LinkedHashMap<>(diff.newValue());
-      changed.put("revision", approved ? change.getRevision() + 1 : change.getRevision());
-      auditService.record(AuditAction.CHANGE_UPDATED, ENTITY_TYPE, id, diff.oldValue(), changed);
-      if (approved) {
-        transitions.returnToDraft(
-            change, List.of(), ChangeReturnedToDraftEvent.Reason.EDITED_AFTER_APPROVAL, now);
-      } else {
-        transitions.store(change, now);
-      }
-    }
+    storeEdit(change, before, snapshot(change, detail), now);
     return toDetail(change, detail, user);
+  }
+
+  /** Locks a record whose requester replaces its content. */
+  Change lockForEdit(Long id, User user, ChangeType type, Long version) {
+    Change change = lockForRequester(id, user);
+    if (change.getStatus() == ChangeStatus.PENDING_APPROVAL) {
+      throw new BusinessException(ErrorCode.PENDING_EDIT_FORBIDDEN);
+    }
+    if ((change.getStatus() != ChangeStatus.DRAFT && change.getStatus() != ChangeStatus.APPROVED)
+        || change.getType() != type) {
+      throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    requireVersion(change, version);
+    return change;
+  }
+
+  /**
+   * Stores a record with replaced content. An approved one becomes the draft of a new revision
+   * (R4); nothing happens when the content is still the same.
+   *
+   * @param before the content before the edit, like {@code after} by the names of its fields
+   */
+  void storeEdit(
+      Change change, Map<String, Object> before, Map<String, Object> after, Instant now) {
+    AuditDiff diff = AuditDiffHelper.diff(before, after);
+    if (diff.newValue().isEmpty()) {
+      return;
+    }
+    boolean approved = change.getStatus() == ChangeStatus.APPROVED;
+    Map<String, Object> changed = new LinkedHashMap<>(diff.newValue());
+    changed.put("revision", approved ? change.getRevision() + 1 : change.getRevision());
+    auditService.record(
+        AuditAction.CHANGE_UPDATED, ENTITY_TYPE, change.getId(), diff.oldValue(), changed);
+    if (approved) {
+      transitions.returnToDraft(
+          change, List.of(), ChangeReturnedToDraftEvent.Reason.EDITED_AFTER_APPROVAL, now);
+    } else {
+      transitions.store(change, now);
+    }
   }
 
   /** Locks a record for an action that only its requester may take. */
@@ -272,14 +311,9 @@ public class ChangeService {
         systemRepository
             .findById(request.targetSystemId())
             .orElseThrow(() -> new BusinessException(ErrorCode.TARGET_SYSTEM_NOT_FOUND));
-    RiskLevel floor = floorOf(change, system);
-    if (request.riskLevel().isLowerThan(floor)) {
-      throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
-    }
+    applyRisk(change, request.riskLevel(), system.getRiskLevel());
     change.setTitle(request.title().strip());
     change.setDescription(textOf(request.description()));
-    change.setRiskLevel(request.riskLevel());
-    change.setRiskFloor(floor);
     change.setPlannedAt(plannedAt(request.plannedAt(), now));
     detail.setTargetSystem(system);
     detail.setSteps(textOf(request.steps()));
@@ -287,12 +321,20 @@ public class ChangeService {
     detail.setChecklist(request.checklist().stream().map(String::strip).toList());
   }
 
-  /** The risk of the system, unless an approver has raised the one of the record further. */
-  private static RiskLevel floorOf(Change change, TargetSystem system) {
+  /**
+   * Sets the risk of a record together with its floor: the risk of what the record is about, unless
+   * an approver has raised the one of the record further.
+   *
+   * @param ofSubject the risk of the target system or the permission
+   */
+  static void applyRisk(Change change, RiskLevel riskLevel, RiskLevel ofSubject) {
     RiskLevel raised = change.getRaisedRiskFloor();
-    return raised != null && system.getRiskLevel().isLowerThan(raised)
-        ? raised
-        : system.getRiskLevel();
+    RiskLevel floor = raised != null && ofSubject.isLowerThan(raised) ? raised : ofSubject;
+    if (riskLevel.isLowerThan(floor)) {
+      throw new BusinessException(ErrorCode.RISK_BELOW_FLOOR);
+    }
+    change.setRiskLevel(riskLevel);
+    change.setRiskFloor(floor);
   }
 
   private static Instant plannedAt(OffsetDateTime plannedAt, Instant now) {

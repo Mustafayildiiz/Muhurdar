@@ -3,6 +3,7 @@ package com.muhurdar.support;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -10,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class ChangeFixture {
 
   private static final Instant CREATED = Instant.parse("2026-12-10T09:00:00Z");
+  private static final ZoneId ISTANBUL = ZoneId.of("Europe/Istanbul");
 
   private final JdbcTemplate jdbcTemplate;
 
@@ -47,8 +49,10 @@ public class ChangeFixture {
     return id;
   }
 
+  /** A request that may be submitted: the period is short enough for HIGH. */
   public Long accessRequest(String requester, String targetUser, String permission) {
-    return accessRequest(requester, targetUser, permission, "HIGH", LocalDate.of(2027, 1, 20));
+    return accessRequest(
+        requester, targetUser, permission, "HIGH", LocalDate.now(ISTANBUL).plusDays(27));
   }
 
   public Long accessRequest(

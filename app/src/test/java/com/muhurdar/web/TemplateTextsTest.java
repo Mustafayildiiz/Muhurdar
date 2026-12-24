@@ -105,6 +105,7 @@ class TemplateTextsTest {
             SystemAdminController.SYSTEM_TEXTS,
             SystemAdminController.PERMISSION_TEXTS,
             SodRuleAdminController.TEXTS,
+            AccessRequestPageController.TEXTS,
             ChangePageController.TEXTS,
             ChangePageController.RAISE_TEXTS,
             ChangePageController.RESULT_TEXTS,

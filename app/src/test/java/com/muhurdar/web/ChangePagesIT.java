@@ -584,8 +584,13 @@ class ChangePagesIT {
         () -> assertTrue(page.contains(">ACR-" + id + "<")),
         () -> assertTrue(page.contains(">Yetki talebi<")),
         () -> assertFalse(has(page, "record-target-system")),
+        () -> assertTrue(page.contains(">Can Yılmaz<"), "target user"),
+        () -> assertTrue(page.contains(">ERP.PAYMENT_APPROVE<")),
+        () -> assertTrue(has(page, "record-valid-until")),
+        () -> assertTrue(page.contains(">Ay sonu<")),
         () -> assertFalse(has(page, "empty-timeline")),
-        () -> assertFalse(has(page, "btn-edit")),
+        () ->
+            assertTrue(tag(page, "btn-edit").contains("href=\"/access-requests/" + id + "/edit\"")),
         () -> assertFalse(page.contains("??"), "missing message"));
   }
 

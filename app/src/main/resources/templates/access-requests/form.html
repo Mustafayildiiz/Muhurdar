@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=${change} ? ${change.displayNo} : #{access.new}, activeNav='changes', content=~{access-requests/form :: content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <nav class="md-breadcrumb" th:aria-label="#{common.breadcrumb}">
+        <ol>
+          <li><a th:href="@{/changes}" th:text="#{changes.title}" data-testid="link-changes"></a></li>
+          <li th:if="${change}">
+            <a th:href="@{/changes/{id}(id=${change.id})}" th:text="${change.displayNo}"
+               data-testid="link-change"></a>
+          </li>
+          <li aria-current="page"
+              th:text="${change} ? #{common.edit} : #{changes.crumb.new}"></li>
+        </ol>
+      </nav>
+      <h1 class="md-page-title" data-testid="page-title"
+          th:text="${change} ? #{changes.form.edit(${change.displayNo}, ${change.revision})} : #{access.new}"></h1>
+    </div>
+  </div>
+
+  <th:block th:if="${notSubmitted}">
+    <div th:replace="~{fragments/alerts :: submit-error(#{alert.not_submitted}, ${apiError}, ${fieldErrors})}"></div>
+  </th:block>
+  <div class="md-columns">
+    <form method="post" class="md-stack" data-access-form
+          th:attr="data-preview-url=@{/access-requests/preview}"
+          th:action="${change} ? @{/access-requests/{id}/edit(id=${change.id})} : @{/access-requests/new}">
+      <div th:replace="~{fragments/alerts :: api-error(#{alert.not_saved}, ${notSubmitted} ? null : ${apiError})}"></div>
+      <input th:if="${form.version != null}" type="hidden" name="version" th:value="${form.version}">
+
+      <div class="md-panel md-form">
+        <h2 class="md-section-title" th:text="#{access.section}"></h2>
+
+        <div th:with="error=${fieldErrors['targetUserId']}">
+          <label th:replace="~{fragments/forms :: label('access-target', #{changes.target_user})}"></label>
+          <select id="access-target" name="targetUserId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'access-target-error'"
+                  required data-testid="user-picker-target">
+            <option value="" th:text="#{common.choose}"></option>
+            <option th:each="user : ${targets}" th:value="${user.id}"
+                    th:text="${user.fullName + ' (' + user.username + ')'}"
+                    th:selected="${user.id == form.targetUserId}"></option>
+          </select>
+          <p th:replace="~{fragments/forms :: error('access-target', ${error})}"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['permissionId']}">
+          <label th:replace="~{fragments/forms :: label('access-permission', #{changes.permission})}"></label>
+          <select id="access-permission" name="permissionId" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'access-permission-error access-permission-info'
+                      : 'access-permission-info'"
+                  data-risk-source required data-testid="select-permission">
+            <option value="" th:text="#{common.choose}"
+                    th:attr="data-risk-hint=#{access.risk_hint}"></option>
+            <optgroup th:each="system : ${systems}" th:unless="${#lists.isEmpty(system.permissions)}"
+                      th:label="${system.name}">
+              <th:block th:each="permission : ${system.permissions}"
+                        th:switch="${permission.riskLevel.name()}">
+                <option th:case="'LOW'" th:value="${permission.id}" data-risk="LOW"
+                        th:text="#{changes.form.system(${permission.code}, #{risk.low})}"
+                        th:attr="data-risk-hint=#{access.risk_hint.low},data-info=#{access.permission_info(${system.name}, ${system.owner.fullName}, #{risk.low})}"
+                        th:selected="${permission.id == form.permissionId}"></option>
+                <option th:case="'MEDIUM'" th:value="${permission.id}" data-risk="MEDIUM"
+                        th:text="#{changes.form.system(${permission.code}, #{risk.medium})}"
+                        th:attr="data-risk-hint=#{access.risk_hint.medium},data-info=#{access.permission_info(${system.name}, ${system.owner.fullName}, #{risk.medium})}"
+                        th:selected="${permission.id == form.permissionId}"></option>
+                <option th:case="'HIGH'" th:value="${permission.id}" data-risk="HIGH"
+                        th:text="#{changes.form.system(${permission.code}, #{risk.high})}"
+                        th:attr="data-risk-hint=#{access.risk_hint.high},data-info=#{access.permission_info(${system.name}, ${system.owner.fullName}, #{risk.high})}"
+                        th:selected="${permission.id == form.permissionId}"></option>
+              </th:block>
+            </optgroup>
+          </select>
+          <p th:replace="~{fragments/forms :: error('access-permission', ${error})}"></p>
+          <!--/* The script shows the system, its owner and the risk of the chosen permission. */-->
+          <p id="access-permission-info" class="form-text" aria-live="polite"
+             data-testid="permission-info"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['validUntil']},high=${form.riskLevel?.name() == 'HIGH'}">
+          <label th:replace="~{fragments/forms :: label('access-duration', #{access.duration})}"></label>
+          <div class="md-duration" th:classappend="${error} ? 'is-invalid'" data-duration>
+            <input id="access-duration" name="durationDays" type="number" class="form-control"
+                   min="1" step="1" inputmode="numeric" autocomplete="off"
+                   th:max="${high ? maxDaysHighRisk : maxDays}"
+                   th:data-max="${maxDays}" th:data-max-high="${maxDaysHighRisk}"
+                   th:value="${form.durationDays}" th:classappend="${error} ? 'is-invalid'"
+                   th:aria-invalid="${error} ? 'true'"
+                   aria-describedby="access-duration-unit access-duration-hint access-duration-high access-duration-error access-duration-limit"
+                   required data-testid="input-duration">
+            <span id="access-duration-unit" class="md-duration-unit" th:text="#{access.duration.unit}"></span>
+            <button th:each="days : ${quickDays}" type="button" class="md-quick" hidden
+                    th:data-days="${days}" th:text="#{access.duration.days(${days})}"
+                    th:data-testid="${'btn-duration-' + days}"></button>
+          </div>
+          <p th:replace="~{fragments/forms :: error('access-duration', ${error})}"></p>
+          <!--/* The script shows it as soon as the period is too long for the risk. */-->
+          <p id="access-duration-limit" class="invalid-feedback" hidden
+             data-testid="duration-limit">
+            <span class="md-icon md-icon-14 md-icon-alert-circle" aria-hidden="true"></span>
+            <span th:text="#{access.error.duration_limit}"></span>
+          </p>
+          <p id="access-duration-hint" class="form-text" th:hidden="${high}"
+             th:text="#{access.duration.hint(${maxDays})}"></p>
+          <p id="access-duration-high" class="form-text text-warning md-icon-hint" th:hidden="${!high}"
+             data-testid="duration-high-risk">
+            <span class="md-icon md-icon-14 md-icon-alert-triangle" aria-hidden="true"></span>
+            <span th:text="#{access.duration.high(${maxDaysHighRisk})}"></span>
+          </p>
+        </div>
+
+        <div th:with="error=${fieldErrors['riskLevel']}">
+          <label th:replace="~{fragments/forms :: label('access-risk', #{changes.form.risk})}"></label>
+          <select id="access-risk" name="riskLevel" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'access-risk-error access-risk-hint'
+                      : 'access-risk-hint'"
+                  th:attr="data-below-floor=#{changes.form.below_floor}"
+                  th:data-raised-floor="${raisedFloor}"
+                  th:data-raised-hint="${raisedFloor == null ? null
+                      : (raisedFloor.name() == 'HIGH' ? #messages.msg('changes.form.raised_hint.high')
+                      : #messages.msg('changes.form.raised_hint.medium'))}"
+                  data-risk-target required data-testid="select-risk">
+            <option value="" th:text="#{common.choose}"></option>
+            <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('access-risk', ${error})}"></p>
+          <!--/* The script replaces the text with the one of the chosen permission. */-->
+          <p id="access-risk-hint" class="form-text" aria-live="polite" data-risk-hint-text
+             th:text="#{access.risk_hint}" data-testid="risk-floor-hint"></p>
+        </div>
+
+        <div th:with="error=${fieldErrors['reason']}">
+          <label th:replace="~{fragments/forms :: label('access-reason', #{changes.reason})}"></label>
+          <textarea id="access-reason" name="reason" class="form-control" rows="4" maxlength="4000"
+                    th:text="${form.reason}" th:classappend="${error} ? 'is-invalid'"
+                    th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'access-reason-error'"
+                    required data-testid="textarea-justification"></textarea>
+          <p th:replace="~{fragments/forms :: error('access-reason', ${error})}"></p>
+        </div>
+      </div>
+
+      <div class="md-live" role="status" data-preview="conflict">
+        <th:block th:replace="~{access-requests/preview :: conflict}"></th:block>
+      </div>
+
+      <div class="md-form-actions">
+        <a th:href="${change} ? @{/changes/{id}(id=${change.id})} : @{/changes}" class="btn btn-link"
+           th:text="#{common.cancel}" data-testid="btn-cancel-form"></a>
+        <button type="submit" class="btn btn-outline" th:text="#{changes.form.save}"
+                data-testid="btn-save-draft"></button>
+        <button type="submit" name="andSubmit" value="true" class="btn btn-primary"
+                data-access-submit data-testid="btn-submit">
+          <span class="md-icon md-icon-arrow-right" aria-hidden="true"></span>
+          <span th:text="#{changes.submit}"></span>
+        </button>
+      </div>
+    </form>
+    <aside class="md-panel md-panel-list" aria-labelledby="chain-title"
+           data-testid="card-chain-preview">
+      <h2 class="md-section-title" id="chain-title" th:text="#{access.chain.title}"></h2>
+      <div class="md-panel-list" data-preview="chain" data-testid="timeline-preview">
+        <th:block th:replace="~{access-requests/preview :: chain}"></th:block>
+      </div>
+    </aside>
+  </div>
+  <script th:src="@{/js/risk-floor.js}"></script>
+  <script th:src="@{/js/access-form.js}"></script>
+</th:block>
+</body>
+</html>

@@ -671,6 +671,55 @@
   max-width: 320px;
 }
 
+/* Number of days with common periods beside it. */
+.md-duration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--md-space-2);
+}
+
+.md-duration .form-control {
+  width: 80px;
+}
+
+.md-duration-unit {
+  color: var(--md-text-secondary);
+}
+
+.md-quick {
+  padding: var(--md-space-1) var(--md-space-3);
+  color: var(--md-text-secondary);
+  background-color: var(--md-bg-muted);
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.md-quick:hover {
+  color: var(--md-text-primary);
+  border-color: var(--md-border-strong);
+}
+
+/* Text below a field with an icon before it. */
+.md-icon-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--md-space-1);
+}
+
+.md-icon-hint .md-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Announces what appears in it; without content it takes no room in a stack. */
+.md-stack > .md-live:not(:has(.alert)) {
+  position: absolute;
+}
+
 /* ---- Toast ---- */
 
 /* At the bottom, because the actions of the page are at the top right. */

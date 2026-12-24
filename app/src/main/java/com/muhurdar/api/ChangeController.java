@@ -1,5 +1,6 @@
 package com.muhurdar.api;
 
+import com.muhurdar.dto.AccessRequestRequest;
 import com.muhurdar.dto.CancelRequest;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.ChangeFilter;
@@ -15,12 +16,15 @@ import com.muhurdar.dto.VersionRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.RiskLevel;
+import com.muhurdar.service.AccessRequestService;
 import com.muhurdar.service.ChangeDecisionService;
 import com.muhurdar.service.ChangeLifecycleService;
 import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
 import com.muhurdar.service.RiskRaiseService;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
@@ -28,6 +32,7 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /** Record REST endpoints: list, detail, revisions and every step from the draft to the end. */
 @RestController
@@ -45,25 +51,31 @@ public class ChangeController {
   static final String PATH = "/api/changes";
 
   private final ChangeService changeService;
+  private final AccessRequestService accessRequestService;
   private final ChangeSubmissionService submissionService;
   private final ChangeDecisionService decisionService;
   private final RiskRaiseService riskRaiseService;
   private final ChangeLifecycleService lifecycleService;
   private final ChangeRevisionService revisionService;
+  private final RecordBodyReader bodyReader;
 
   public ChangeController(
       ChangeService changeService,
+      AccessRequestService accessRequestService,
       ChangeSubmissionService submissionService,
       ChangeDecisionService decisionService,
       RiskRaiseService riskRaiseService,
       ChangeLifecycleService lifecycleService,
-      ChangeRevisionService revisionService) {
+      ChangeRevisionService revisionService,
+      RecordBodyReader bodyReader) {
     this.changeService = changeService;
+    this.accessRequestService = accessRequestService;
     this.submissionService = submissionService;
     this.decisionService = decisionService;
     this.riskRaiseService = riskRaiseService;
     this.lifecycleService = lifecycleService;
     this.revisionService = revisionService;
+    this.bodyReader = bodyReader;
   }
 
   @GetMapping
@@ -91,9 +103,21 @@ public class ChangeController {
     return ResponseEntity.created(URI.create(PATH + "/" + created.id())).body(created);
   }
 
+  /** The body is the one the record was created with, together with its version. */
   @PutMapping("/{id}")
-  public ChangeDetail update(@PathVariable Long id, @Valid @RequestBody SystemChangeRequest body) {
-    return changeService.updateSystemChange(id, body);
+  public ChangeDetail update(
+      @PathVariable Long id,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              content =
+                  @Content(
+                      schema =
+                          @Schema(oneOf = {SystemChangeRequest.class, AccessRequestRequest.class})))
+          @RequestBody
+          JsonNode body)
+      throws BindException {
+    return changeService.typeOf(id) == ChangeType.ACCESS_REQUEST
+        ? accessRequestService.update(id, bodyReader.read(body, AccessRequestRequest.class))
+        : changeService.updateSystemChange(id, bodyReader.read(body, SystemChangeRequest.class));
   }
 
   @PostMapping("/{id}/submit")

@@ -1,6 +1,7 @@
 package com.muhurdar.web;
 
 import com.muhurdar.core.exception.ErrorCode;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,15 @@ record FormTexts(Map<String, String> fields, Map<ErrorCode, FieldText> rules) {
 
   String of(String field, String code) {
     return fields.getOrDefault(field + "." + code, fields.get(field));
+  }
+
+  /** The texts of both forms, for a page that serves either. */
+  FormTexts and(FormTexts other) {
+    Map<String, String> allFields = new HashMap<>(fields);
+    allFields.putAll(other.fields);
+    Map<ErrorCode, FieldText> allRules = new HashMap<>(rules);
+    allRules.putAll(other.rules);
+    return new FormTexts(allFields, allRules);
   }
 
   Set<String> messageKeys() {

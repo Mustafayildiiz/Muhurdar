@@ -10,6 +10,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -260,7 +261,8 @@ class ChangeApiIT {
 
   @Test
   void accessRequestHasItsOwnDetails() throws Exception {
-    Long id = fixture.accessRequest("emp1", "emp2", "CRM.EXPORT");
+    Long id =
+        fixture.accessRequest("emp1", "emp2", "CRM.EXPORT", "HIGH", LocalDate.of(2027, 1, 20));
 
     JsonNode detail = JSON.readTree(get(CHANGES + "/" + id, "emp2").body());
 

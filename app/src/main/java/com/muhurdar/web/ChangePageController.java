@@ -50,11 +50,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class ChangePageController {
 
   static final String PATH = "/changes";
+  static final String NOT_SUBMITTED = "notSubmitted";
 
   private static final int PAGE_SIZE = 20;
   private static final String FORM = "form";
   private static final String FILTER = "filter";
-  private static final String NOT_SUBMITTED = "notSubmitted";
   private static final String RISK_RAISE = "riskRaise";
   private static final String REDIRECT = "redirect:";
 
@@ -93,6 +93,9 @@ public class ChangePageController {
               new FieldText("riskLevel", "changes.error.risk_below_floor"),
               ErrorCode.PLANNED_AT_IN_PAST,
               new FieldText("plannedAt", "changes.error.planned_past")));
+
+  /** The page of a record submits both kinds. */
+  private static final FormTexts SUBMIT_TEXTS = TEXTS.and(AccessRequestPageController.TEXTS);
 
   static final FormTexts RAISE_TEXTS =
       new FormTexts(
@@ -219,7 +222,7 @@ public class ChangePageController {
       HttpServletResponse response,
       RedirectAttributes redirect) {
     return formHandler
-        .submit(() -> submissionService.submit(id, version), TEXTS, model, response)
+        .submit(() -> submissionService.submit(id, version), SUBMIT_TEXTS, model, response)
         .map(change -> done(change, true, redirect))
         .orElseGet(
             () -> {
@@ -406,6 +409,9 @@ public class ChangePageController {
     if (!change.allowedActions().contains(ChangeAction.EDIT)) {
       return REDIRECT + PATH + "/" + id;
     }
+    if (change.type() != ChangeType.SYSTEM_CHANGE) {
+      return REDIRECT + AccessRequestPageController.PATH + "/" + id + "/edit";
+    }
     addEdited(model, change);
     return formView(model, SystemChangeForm.of(change));
   }
@@ -452,7 +458,8 @@ public class ChangePageController {
     return form.withChecklist(parameters.get("checklist"), parameters.get("checklistItem"));
   }
 
-  private static String done(ChangeDetail change, boolean submitted, RedirectAttributes redirect) {
+  /** Goes to the page of a saved record, which then tells what has happened. */
+  static String done(ChangeDetail change, boolean submitted, RedirectAttributes redirect) {
     String message = submitted ? "submittedChange" : "savedChange";
     if (change.status() == ChangeStatus.APPROVED) {
       // An approved record that was saved without a change keeps its approvals.

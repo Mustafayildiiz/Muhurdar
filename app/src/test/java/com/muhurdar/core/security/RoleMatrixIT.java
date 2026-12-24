@@ -65,7 +65,6 @@ class RoleMatrixIT {
     "GET, /api/notifications, " + ALL,
     "GET, /api/users/me, " + ALL,
     "GET, /api/users/lookup, " + ALL,
-    "GET, /api/users/1/permissions, " + ALL,
     "GET, /api/systems, " + ALL,
     // Record based: the services answer with NOT_FOUND, SELF_APPROVAL_FORBIDDEN, REVOKE_FORBIDDEN.
     "GET, /api/changes, " + ALL,
@@ -89,6 +88,8 @@ class RoleMatrixIT {
     "GET, /api/reports/summary, " + OVERSIGHT,
     "GET, /api/reports/changes.csv, " + OVERSIGHT,
     "GET, /api/users, " + DIRECTORY,
+    // Also open to the user and the manager, who are not among the users of this test.
+    "GET, /api/users/1/permissions, " + DIRECTORY,
     "GET, /api/sod-rules, " + DIRECTORY,
     "POST, /api/users, admin1",
     "PATCH, /api/users/1, admin1",
@@ -127,6 +128,7 @@ class RoleMatrixIT {
     "/changes, " + CREATORS,
     "/changes/new, " + CREATORS,
     "/access-requests/new, " + CREATORS,
+    "/access-requests/preview, " + CREATORS,
     "/approvals, " + APPROVERS,
     "/delegations, " + APPROVERS,
     "/reports, " + OVERSIGHT,
