@@ -48,6 +48,7 @@ class ShellViewTest {
   private static ShellView shell(String fullName, Role... roles) {
     return ShellView.of(
         new UserProfileResponse(1L, "user", fullName, List.of(roles), "tr", Theme.SYSTEM, false),
-        0);
+        0,
+        new NotificationBell(0, List.of()));
   }
 }

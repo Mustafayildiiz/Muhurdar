@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.NotificationType;
 import com.muhurdar.model.Outcome;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
@@ -113,6 +114,9 @@ class TemplateTextsTest {
             DecisionHandler.TEXTS,
             DelegationPageController.TEXTS)) {
       keys.addAll(texts.messageKeys());
+    }
+    for (NotificationType type : NotificationType.values()) {
+      keys.add(type.messageKey());
     }
     for (TimelineStep.State state : TimelineStep.State.values()) {
       keys.add(state.getMessageKey());

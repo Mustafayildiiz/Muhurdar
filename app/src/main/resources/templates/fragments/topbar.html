@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<header th:fragment="topbar" class="md-topbar" data-testid="topbar">
+<header th:fragment="topbar(activeNav)" class="md-topbar" data-testid="topbar">
   <div class="md-topbar-group">
     <button type="button" class="btn btn-icon d-lg-none" data-bs-toggle="offcanvas"
             data-bs-target="#sidebar" aria-controls="sidebar" th:aria-label="#{nav.open}"
@@ -23,10 +23,12 @@
   <div class="md-topbar-group md-topbar-tools">
     <form th:replace="~{fragments/preferences :: language}"></form>
     <div th:replace="~{fragments/preferences :: theme-icons}"></div>
-    <a th:href="@{/notifications}" class="btn btn-icon" th:aria-label="#{nav.notifications}"
-       th:title="#{nav.notifications}" data-testid="btn-notifications">
-      <span class="md-icon md-icon-20 md-icon-bell" aria-hidden="true"></span>
-    </a>
+    <th:block th:if="${activeNav == 'notifications'}">
+      <a th:replace="~{fragments/notifications :: bell-link}"></a>
+    </th:block>
+    <th:block th:unless="${activeNav == 'notifications'}">
+      <div th:replace="~{fragments/notifications :: bell-menu}"></div>
+    </th:block>
     <div class="dropdown">
       <button type="button" class="md-user" data-bs-toggle="dropdown" data-bs-auto-close="outside"
               aria-expanded="false" th:aria-label="#{user_menu.label(${shell.fullName})}"

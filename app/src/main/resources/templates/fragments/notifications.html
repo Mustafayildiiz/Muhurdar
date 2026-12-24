@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Opening a notification marks it as read, so every one is a form of its own. */-->
+<ul th:fragment="list(rows)" class="md-notifications">
+  <li th:each="row : ${rows}">
+    <form method="post" th:action="@{/notifications/{id}/read(id=${row.notification.id})}">
+      <button type="submit" class="md-notification" th:classappend="${row.unread()} ? 'is-unread'"
+              th:data-testid="${'notification-item-' + row.notification.id}">
+        <span class="md-icon md-icon-18" th:classappend="${'md-icon-' + row.icon}"
+              aria-hidden="true"></span>
+        <span class="md-notification-text">
+          <span class="md-notification-message" th:text="${row.notification.message}"></span>
+          <time th:replace="~{fragments/change :: date-time(${row.notification.createdAt})}"></time>
+        </span>
+        <span th:if="${row.unread()}" class="md-notification-new" th:text="#{notifications.new}"></span>
+      </button>
+    </form>
+  </li>
+</ul>
+
+<!--/* On the notification page the list itself is shown, so there the bell only links to it. */-->
+<a th:fragment="bell-link" th:href="@{/notifications}" class="btn btn-icon md-bell"
+   aria-current="page" th:title="#{nav.notifications}" data-testid="btn-notifications">
+  <th:block th:replace="~{fragments/notifications :: bell-content}"></th:block>
+</a>
+
+<div th:fragment="bell-menu" class="dropdown">
+  <button type="button" class="btn btn-icon md-bell" data-bs-toggle="dropdown" aria-expanded="false"
+          th:title="#{nav.notifications}" data-testid="btn-notifications">
+    <th:block th:replace="~{fragments/notifications :: bell-content}"></th:block>
+  </button>
+  <div class="dropdown-menu dropdown-menu-end md-bell-menu" data-testid="dropdown-notifications">
+    <p class="md-bell-title" th:text="#{nav.notifications}"></p>
+    <p th:if="${#lists.isEmpty(shell.bell.latest)}" class="md-bell-empty"
+       th:text="#{notifications.empty.title}"></p>
+    <th:block th:unless="${#lists.isEmpty(shell.bell.latest)}">
+      <ul th:replace="~{fragments/notifications :: list(${shell.bell.latest})}"></ul>
+    </th:block>
+    <a th:href="@{/notifications}" class="md-bell-all" th:text="#{notifications.all}"
+       data-testid="link-all-notifications"></a>
+  </div>
+</div>
+
+<th:block th:fragment="bell-content">
+  <span class="md-icon md-icon-20 md-icon-bell" aria-hidden="true"></span>
+  <span class="visually-hidden" th:text="${shell.bell.ringing()}
+      ? #{notifications.bell.unread(${shell.bell.badge()})} : #{nav.notifications}"></span>
+  <span th:if="${shell.bell.ringing()}" class="badge badge-count-danger" aria-hidden="true"
+        th:text="${shell.bell.badge()}" data-testid="badge-notifications"></span>
+</th:block>
+</body>
+</html>

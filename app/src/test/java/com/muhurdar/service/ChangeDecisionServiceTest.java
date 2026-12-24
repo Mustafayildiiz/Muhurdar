@@ -75,6 +75,7 @@ class ChangeDecisionServiceTest {
           stepRepository,
           new ChangeMapperImpl(),
           auditService,
+          eventPublisher,
           new MutableClock(NOW));
 
   private final User requester = user(1L, Role.EMPLOYEE);
@@ -127,6 +128,8 @@ class ChangeDecisionServiceTest {
             null,
             Map.of("changeId", ID, "stepOrder", 1, "actedById", 2L, "asDelegate", false));
     verifyNoMoreInteractions(auditService);
+    verify(eventPublisher).publishEvent(new ApprovalTurnEvent(ID, second.getId()));
+    verifyNoMoreInteractions(eventPublisher);
   }
 
   @Test
@@ -159,6 +162,8 @@ class ChangeDecisionServiceTest {
     assertNull(third.getComment());
     verify(auditService)
         .record(AuditAction.CHANGE_APPROVED, "CHANGE", ID, null, Map.of("revision", 2));
+    verify(eventPublisher).publishEvent(new ChangeApprovedEvent(ID));
+    verifyNoMoreInteractions(eventPublisher);
   }
 
   @Test

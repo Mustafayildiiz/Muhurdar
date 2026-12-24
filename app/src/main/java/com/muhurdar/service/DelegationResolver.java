@@ -4,6 +4,7 @@ import com.muhurdar.model.Role;
 import com.muhurdar.model.User;
 import com.muhurdar.repository.DelegationRepository;
 import java.time.Clock;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,6 +24,11 @@ class DelegationResolver {
 
   boolean isDelegate(User user, User approver, Role role) {
     return delegationRepository.existsActive(approver.getId(), user.getId(), role, clock.instant());
+  }
+
+  /** Who may decide in place of the approver at the moment. */
+  List<User> delegatesOf(User approver, Role role) {
+    return delegationRepository.findActiveDelegates(approver.getId(), role, clock.instant());
   }
 
   boolean wasDelegate(User user, User approver, Role role) {

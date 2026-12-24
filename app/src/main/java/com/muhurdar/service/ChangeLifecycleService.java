@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,7 @@ public class ChangeLifecycleService {
   private final ChangeTransitions transitions;
   private final ApprovalStepRepository stepRepository;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public ChangeLifecycleService(
@@ -45,12 +47,14 @@ public class ChangeLifecycleService {
       ChangeTransitions transitions,
       ApprovalStepRepository stepRepository,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
     this.transitions = transitions;
     this.stepRepository = stepRepository;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
@@ -68,15 +72,16 @@ public class ChangeLifecycleService {
     Instant now = clock.instant();
     change.setStatus(ChangeStatus.CANCELLED);
     change.setCancelledAt(now);
-    transitions.storeVoiding(
-        change,
-        stepsOf(change).stream().filter(step -> step.getDecision() == Decision.PENDING).toList(),
-        now);
+    List<ApprovalStep> open =
+        stepsOf(change).stream().filter(step -> step.getDecision() == Decision.PENDING).toList();
+    transitions.storeVoiding(change, open, now);
     Map<String, Object> cancelled = new LinkedHashMap<>();
     cancelled.put("fromStatus", from.name());
     cancelled.put("reason", ChangeService.textOf(request.reason()));
     auditService.record(
         AuditAction.CHANGE_CANCELLED, ChangeService.ENTITY_TYPE, id, null, cancelled);
+    eventPublisher.publishEvent(
+        new ChangeCancelledEvent(id, open.isEmpty() ? null : open.getFirst().getId()));
     return changeService.detail(id);
   }
 

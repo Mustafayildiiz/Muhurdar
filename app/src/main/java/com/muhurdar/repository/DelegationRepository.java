@@ -2,6 +2,7 @@ package com.muhurdar.repository;
 
 import com.muhurdar.model.Delegation;
 import com.muhurdar.model.Role;
+import com.muhurdar.model.User;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -22,6 +23,13 @@ public interface DelegationRepository extends JpaRepository<Delegation, Long> {
       @Param("toUserId") Long toUserId,
       @Param("role") Role role,
       @Param("now") Instant now);
+
+  @Query(
+      "select u from Delegation d join d.toUser u"
+          + " where d.fromUser.id = :fromUserId and d.role = :role"
+          + " and d.startsAt <= :now and d.endsAt > :now order by u.id")
+  List<User> findActiveDelegates(
+      @Param("fromUserId") Long fromUserId, @Param("role") Role role, @Param("now") Instant now);
 
   boolean existsByFromUserIdAndToUserIdAndRoleAndEndsAtLessThanEqual(
       Long fromUserId, Long toUserId, Role role, Instant now);

@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
 class AccessRevocationServiceTest {
@@ -60,6 +61,7 @@ class AccessRevocationServiceTest {
   private final UserPermissionRepository userPermissionRepository =
       mock(UserPermissionRepository.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final AccessRevocationService service =
       new AccessRevocationService(
           currentUser,
@@ -69,6 +71,7 @@ class AccessRevocationServiceTest {
           detailRepository,
           userPermissionRepository,
           auditService,
+          eventPublisher,
           messages(),
           new MutableClock(NOW));
 
@@ -136,6 +139,7 @@ class AccessRevocationServiceTest {
         .verify(auditService)
         .record(AuditAction.RESULT_RECORDED, "CHANGE", ID, null, Map.of("outcome", "SUCCESS"));
     order.verify(auditService).record(AuditAction.CHANGE_CLOSED, "CHANGE", ID, null, null);
+    verify(eventPublisher).publishEvent(new PermissionRevokedEvent(HELD));
   }
 
   @Test

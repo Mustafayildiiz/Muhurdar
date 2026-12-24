@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class AccessRevocationService {
   private final AccessRequestDetailRepository detailRepository;
   private final UserPermissionRepository userPermissionRepository;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final MessageSource messageSource;
   private final Clock clock;
 
@@ -58,6 +60,7 @@ public class AccessRevocationService {
       AccessRequestDetailRepository detailRepository,
       UserPermissionRepository userPermissionRepository,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       MessageSource messageSource,
       Clock clock) {
     this.currentUser = currentUser;
@@ -67,6 +70,7 @@ public class AccessRevocationService {
     this.detailRepository = detailRepository;
     this.userPermissionRepository = userPermissionRepository;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.messageSource = messageSource;
     this.clock = clock;
   }
@@ -125,6 +129,7 @@ public class AccessRevocationService {
         Map.of("outcome", Outcome.SUCCESS.name()));
     auditService.record(
         AuditAction.CHANGE_CLOSED, ChangeService.ENTITY_TYPE, change.getId(), null, null);
+    eventPublisher.publishEvent(new PermissionRevokedEvent(held.getId()));
     // Not looked up by its id: an administrator sees no records, not even this one.
     return changeService.toDetail(change, null, user);
   }

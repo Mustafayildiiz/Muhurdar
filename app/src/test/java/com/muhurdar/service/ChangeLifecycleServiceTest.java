@@ -55,14 +55,15 @@ class ChangeLifecycleServiceTest {
   private final ChangeRepository changeRepository = mock(ChangeRepository.class);
   private final ApprovalStepRepository stepRepository = mock(ApprovalStepRepository.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final ChangeLifecycleService service =
       new ChangeLifecycleService(
           currentUser,
           changeService,
-          new ChangeTransitions(
-              changeRepository, auditService, mock(ApplicationEventPublisher.class)),
+          new ChangeTransitions(changeRepository, auditService, eventPublisher),
           stepRepository,
           auditService,
+          eventPublisher,
           new MutableClock(NOW));
 
   private final User requester = new User();
@@ -120,6 +121,7 @@ class ChangeLifecycleServiceTest {
             null,
             Map.of("fromStatus", "PENDING_APPROVAL", "reason", "Vazgeçildi"));
     verifyNoMoreInteractions(auditService);
+    verify(eventPublisher).publishEvent(new ChangeCancelledEvent(ID, 32L));
   }
 
   @ParameterizedTest
@@ -138,6 +140,7 @@ class ChangeLifecycleServiceTest {
     cancelled.put("reason", null);
     verify(auditService).record(AuditAction.CHANGE_CANCELLED, "CHANGE", ID, null, cancelled);
     verifyNoMoreInteractions(auditService);
+    verify(eventPublisher).publishEvent(new ChangeCancelledEvent(ID, null));
   }
 
   @Test

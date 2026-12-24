@@ -15,9 +15,10 @@ public record ShellView(
     List<RoleView> roles,
     List<NavigationItem> mainItems,
     List<NavigationItem> administrationItems,
-    long pendingApprovals) {
+    long pendingApprovals,
+    NotificationBell bell) {
 
-  static ShellView of(UserProfileResponse profile, long pendingApprovals) {
+  static ShellView of(UserProfileResponse profile, long pendingApprovals, NotificationBell bell) {
     return new ShellView(
         profile.username(),
         profile.fullName(),
@@ -25,7 +26,8 @@ public record ShellView(
         profile.roles().stream().map(RoleView::of).toList(),
         NavigationItem.visibleTo(profile.roles(), false),
         NavigationItem.visibleTo(profile.roles(), true),
-        pendingApprovals);
+        pendingApprovals,
+        bell);
   }
 
   /** Whether the record list is open to the user, and with it the search of the top bar. */

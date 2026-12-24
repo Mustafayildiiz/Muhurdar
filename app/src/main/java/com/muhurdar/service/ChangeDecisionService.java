@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +48,7 @@ public class ChangeDecisionService {
   private final ApprovalStepRepository stepRepository;
   private final ChangeMapper mapper;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public ChangeDecisionService(
@@ -58,6 +60,7 @@ public class ChangeDecisionService {
       ApprovalStepRepository stepRepository,
       ChangeMapper mapper,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
@@ -67,6 +70,7 @@ public class ChangeDecisionService {
     this.stepRepository = stepRepository;
     this.mapper = mapper;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
@@ -114,9 +118,12 @@ public class ChangeDecisionService {
           id,
           null,
           Map.of("revision", change.getRevision()));
+      eventPublisher.publishEvent(new ChangeApprovedEvent(id));
       if (change.getType() == ChangeType.ACCESS_REQUEST) {
         permissionGranter.grant(change, now);
       }
+    } else {
+      eventPublisher.publishEvent(new ApprovalTurnEvent(id, opened.later().getFirst().getId()));
     }
     return changeService.detail(id);
   }

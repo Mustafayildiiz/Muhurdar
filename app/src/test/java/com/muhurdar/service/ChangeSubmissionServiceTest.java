@@ -53,6 +53,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 class ChangeSubmissionServiceTest {
 
@@ -73,6 +74,7 @@ class ChangeSubmissionServiceTest {
   private final AccessRequestService accessRequestService = mock(AccessRequestService.class);
   private final SodPolicy sodPolicy = mock(SodPolicy.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final ChangeSubmissionService service =
       new ChangeSubmissionService(
           currentUser,
@@ -88,6 +90,7 @@ class ChangeSubmissionServiceTest {
           sodPolicy,
           new ChangeMapperImpl(),
           auditService,
+          eventPublisher,
           new MutableClock(NOW));
 
   private final User requester = user(1L, "Can Yılmaz");
@@ -160,6 +163,7 @@ class ChangeSubmissionServiceTest {
             ID,
             null,
             Map.of("revision", 2, "approverIds", List.of(20L, 21L)));
+    verify(eventPublisher).publishEvent(new ApprovalTurnEvent(ID, chain.getFirst().getId()));
     assertAll(
         () -> assertEquals(ChangeStatus.PENDING_APPROVAL, change.getStatus()),
         () -> assertEquals(NOW, change.getUpdatedAt()),

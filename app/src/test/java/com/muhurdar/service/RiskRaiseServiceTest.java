@@ -87,6 +87,7 @@ class RiskRaiseServiceTest {
               stepRepository,
               new ChangeMapperImpl(),
               auditService,
+              eventPublisher,
               clock),
           transitions,
           new ApprovalChainFactory(new ApproverResolver(userRepository), clock),
