@@ -2,10 +2,12 @@ package com.muhurdar.repository;
 
 import com.muhurdar.model.Delegation;
 import com.muhurdar.model.Role;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -51,5 +53,8 @@ public interface DelegationRepository extends JpaRepository<Delegation, Long> {
 
   List<Delegation> findByFromUserIdAndRoleAndEndsAtAfter(Long fromUserId, Role role, Instant now);
 
-  List<Delegation> findByEndsAtBefore(Instant now);
+  /** Delegations that are over without anybody having recorded it; the rows are locked. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select d from Delegation d where d.closedAt is null and d.endsAt <= :now order by d.id")
+  List<Delegation> findUnrecordedExpired(@Param("now") Instant now);
 }

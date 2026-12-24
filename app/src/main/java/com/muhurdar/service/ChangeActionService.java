@@ -15,9 +15,11 @@ import org.springframework.stereotype.Service;
 public class ChangeActionService {
 
   private final DecisionPolicy decisionPolicy;
+  private final RevocationPolicy revocationPolicy;
 
-  public ChangeActionService(DecisionPolicy decisionPolicy) {
+  public ChangeActionService(DecisionPolicy decisionPolicy, RevocationPolicy revocationPolicy) {
     this.decisionPolicy = decisionPolicy;
+    this.revocationPolicy = revocationPolicy;
   }
 
   List<ChangeAction> allowedActions(Change change, List<ApprovalStep> steps, User user) {
@@ -31,6 +33,9 @@ public class ChangeActionService {
       if (change.getRiskLevel().isLowerThan(RiskLevel.HIGH)) {
         actions.add(ChangeAction.RAISE_RISK);
       }
+    }
+    if (revocationPolicy.canRevokeGrantOf(change, user)) {
+      actions.add(ChangeAction.REVOKE_PERMISSION);
     }
     return List.copyOf(actions);
   }

@@ -61,7 +61,11 @@ public interface ApprovalStepRepository extends JpaRepository<ApprovalStep, Long
   @EntityGraph(attributePaths = {"approver", "actedBy"})
   List<ApprovalStep> findByChangeIdOrderByRevisionAscStepOrderAsc(Long changeId);
 
-  List<ApprovalStep> findByApproverIdAndDecision(Long approverId, Decision decision);
+  /** The records in which somebody has still a step to decide, in the order of their ids. */
+  @Query(
+      "select distinct s.change.id from ApprovalStep s where s.approver.id = :approverId"
+          + " and s.decision = com.muhurdar.model.Decision.PENDING order by s.change.id")
+  List<Long> findChangeIdsWaitingFor(@Param("approverId") Long approverId);
 
   long countByApproverIdAndDecision(Long approverId, Decision decision);
 }

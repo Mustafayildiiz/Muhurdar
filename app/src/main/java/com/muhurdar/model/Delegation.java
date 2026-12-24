@@ -40,6 +40,13 @@ public class Delegation {
   @Column(name = "ends_at", nullable = false)
   private Instant endsAt;
 
+  /**
+   * When the end was recorded, early or by the scheduled job; {@link #endsAt} alone decides about
+   * its use.
+   */
+  @Column(name = "closed_at")
+  private Instant closedAt;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
@@ -91,6 +98,14 @@ public class Delegation {
 
   public void setEndsAt(Instant endsAt) {
     this.endsAt = endsAt;
+  }
+
+  public Instant getClosedAt() {
+    return closedAt;
+  }
+
+  public void setClosedAt(Instant closedAt) {
+    this.closedAt = closedAt;
   }
 
   public Instant getCreatedAt() {

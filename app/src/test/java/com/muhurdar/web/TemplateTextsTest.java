@@ -109,6 +109,7 @@ class TemplateTextsTest {
             ChangePageController.TEXTS,
             ChangePageController.RAISE_TEXTS,
             ChangePageController.RESULT_TEXTS,
+            ChangePageController.REVOKE_TEXTS,
             DecisionHandler.TEXTS,
             DelegationPageController.TEXTS)) {
       keys.addAll(texts.messageKeys());

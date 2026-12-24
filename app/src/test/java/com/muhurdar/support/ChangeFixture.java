@@ -74,6 +74,23 @@ public class ChangeFixture {
     return id;
   }
 
+  /** A closed request that has granted its permission for the given number of days. */
+  public Long grantedAccessRequest(
+      String requester, String targetUser, String permission, int days) {
+    Long id =
+        accessRequest(
+            requester, targetUser, permission, "LOW", LocalDate.now(ISTANBUL).plusDays(days));
+    jdbcTemplate.update(
+        "UPDATE changes SET status = 'CLOSED', outcome = 'SUCCESS' WHERE id = ?", id);
+    jdbcTemplate.update(
+        "INSERT INTO user_permissions (user_id, permission_id, granted_by_change_id, valid_until)"
+            + " SELECT target_user_id, permission_id, change_id, ? FROM access_request_details"
+            + " WHERE change_id = ?",
+        LocalDate.now(ISTANBUL).plusDays(days + 1L).atStartOfDay(ISTANBUL).toOffsetDateTime(),
+        id);
+    return id;
+  }
+
   public void approvalStep(Long changeId, int order, String role, String approver) {
     jdbcTemplate.update(
         "INSERT INTO approval_steps (change_id, revision, step_order, required_role, approver_id)"
