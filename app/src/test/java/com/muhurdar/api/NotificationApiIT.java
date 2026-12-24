@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -89,6 +90,28 @@ class NotificationApiIT {
 
     assertEquals(1, messages("mgr1").size());
     assertEquals(List.of(), messages("emp1"));
+  }
+
+  @Test
+  @Tag("R10")
+  void endedAndFutureDelegatesAreNotTold() throws Exception {
+    jdbcTemplate.update("DELETE FROM delegations");
+    for (String period :
+        List.of(
+            "NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 minute'",
+            "NOW() + INTERVAL '1 hour', NOW() + INTERVAL '1 day'")) {
+      jdbcTemplate.update(
+          "INSERT INTO delegations (from_user_id, to_user_id, role, starts_at, ends_at)"
+              + " VALUES ((SELECT id FROM users WHERE username = 'mgr1'),"
+              + " (SELECT id FROM users WHERE username = 'mgr2'), 'MANAGER', "
+              + period
+              + ")");
+    }
+
+    submitted();
+
+    assertEquals(1, messages("mgr1").size());
+    assertEquals(List.of(), messages("mgr2"));
   }
 
   @Test
