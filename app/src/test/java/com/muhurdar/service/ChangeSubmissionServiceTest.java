@@ -18,6 +18,7 @@ import com.muhurdar.core.exception.MissingFieldsException;
 import com.muhurdar.core.security.CurrentUser;
 import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.mapper.ChangeMapperImpl;
 import com.muhurdar.model.AccessRequestDetail;
 import com.muhurdar.model.ApprovalStep;
@@ -115,6 +116,19 @@ class ChangeSubmissionServiceTest {
     when(changeService.requireVisible(ID, requester)).thenReturn(change);
     when(systemChangeRepository.findById(ID)).thenReturn(Optional.of(detail));
     when(chainFactory.create(change, requester, system)).thenReturn(chain);
+  }
+
+  @Test
+  @Tag("R4")
+  void approvedRecordThatStaysTheSameIsNotSubmittedAgain() {
+    SystemChangeRequest same = mock(SystemChangeRequest.class);
+    ChangeDetail unchanged = mock(ChangeDetail.class);
+    when(unchanged.status()).thenReturn(ChangeStatus.APPROVED);
+    when(changeService.updateSystemChange(ID, same)).thenReturn(unchanged);
+
+    assertSame(unchanged, service.updateAndSubmit(ID, same));
+
+    verifyNoInteractions(revisionRepository, auditService);
   }
 
   @Test

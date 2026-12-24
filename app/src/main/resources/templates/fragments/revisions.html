@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The revisions of a record, the present one first. id: id of the record, revisions:
+     RevisionView list, from: revision whose difference is shown, or null. */-->
+<section th:fragment="card(id, revisions, from)" class="md-panel md-panel-list"
+         aria-labelledby="revisions-title" data-testid="card-revisions">
+  <h2 class="md-section-title" id="revisions-title" th:text="#{changes.revisions}"></h2>
+  <ol class="md-revisions">
+    <li th:each="revision : ${revisions}" class="md-revision"
+        th:classappend="${revision.current} ? 'md-revision-current'"
+        th:aria-current="${revision.current} ? 'true'"
+        th:data-testid="${'revision-' + revision.number}">
+      <div class="md-revision-text"
+           th:with="time=${revision.time} ? ${#temporals.format(revision.time, #messages.msg('format.date_time'))}">
+        <p class="md-revision-title" th:text="#{${revision.messageKey}(${revision.number})}"></p>
+        <!--/* The reason comes from a user: the text "no" would be false for Thymeleaf. */-->
+        <p th:if="${revision.comment != null}" class="md-revision-note md-multiline"
+           th:text="#{changes.revision.reason(${revision.comment}, ${revision.person.fullName}, ${time})}"></p>
+        <p th:if="${revision.comment == null}" class="md-revision-note"
+           th:text="${time != null} ? #{changes.revision.since(${time}, ${revision.person.fullName})}
+               : ${revision.person.fullName}"></p>
+      </div>
+      <a th:if="${revision.comparable}" class="btn btn-outline"
+         th:href="@{/changes/{id}/revisions(id=${id}, from=${revision.number}, to=${revision.number + 1})} + '#revision-diff'"
+         th:aria-current="${revision.number == from} ? 'true'" data-testid="btn-view-diff">
+        <span th:text="#{changes.diff.view}"></span>
+        <span class="visually-hidden"
+              th:text="#{changes.diff.title(${revision.number}, ${revision.number + 1})}"></span>
+      </a>
+    </li>
+  </ol>
+</section>
+
+<!--/* What differs between two revisions. rows: DifferenceRow list. */-->
+<section th:fragment="difference(from, to, rows)" class="md-table-panel md-diff-panel"
+         id="revision-diff" data-testid="diff-view">
+  <p th:if="${#lists.isEmpty(rows)}" class="md-diff-legend" th:text="#{changes.diff.none(${from}, ${to})}"
+     data-testid="empty-diff"></p>
+  <table th:unless="${#lists.isEmpty(rows)}" class="table md-table md-diff">
+    <caption class="visually-hidden" th:text="#{changes.diff.title(${from}, ${to})}"></caption>
+    <thead>
+      <tr>
+        <th scope="col" th:text="#{changes.diff.field}"></th>
+        <th scope="col" th:text="#{changes.diff.before(${from})}"></th>
+        <th scope="col" th:text="#{changes.diff.after(${to})}"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}" th:data-testid="${'diff-' + row.field}">
+        <th scope="row" th:text="#{${row.messageKey}}"></th>
+        <td class="md-diff-before">
+          <div th:replace="~{fragments/revisions :: value('−', ${row.kind.name()}, ${row.before})}"></div>
+        </td>
+        <td class="md-diff-after">
+          <div th:replace="~{fragments/revisions :: value('+', ${row.kind.name()}, ${row.after})}"></div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p th:unless="${#lists.isEmpty(rows)}" class="md-diff-legend" th:text="#{changes.diff.legend}"></p>
+</section>
+
+<!--/* kind: name of a DifferenceRow.Kind, content: value or null. */-->
+<div th:fragment="value(sign, kind, content)" class="md-diff-value md-mono"
+     th:switch="${content == null ? 'NONE' : kind}">
+  <span th:text="${sign}"></span>
+  <p th:case="'NONE'" th:text="#{changes.missing}"></p>
+  <p th:case="'TEXT'" class="md-multiline" th:text="${content}"></p>
+  <p th:case="'RISK'" th:text="#{${content}}"></p>
+  <p th:case="'DATE'" th:text="${#temporals.format(content, #messages.msg('format.date'))}"></p>
+  <p th:case="'DATE_TIME'"
+     th:text="${#temporals.format(content, #messages.msg('format.date_time'))}"></p>
+  <p th:case="'CHECKLIST'"
+     th:text="${content.items.isEmpty()} ? #{changes.diff.items(${content.count})}
+         : #{changes.diff.items_named(${content.count}, ${content.items})}"></p>
+</div>
+</body>
+</html>

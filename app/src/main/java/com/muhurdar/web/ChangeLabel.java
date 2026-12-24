@@ -2,11 +2,12 @@ package com.muhurdar.web;
 
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.Outcome;
 import java.util.Locale;
 
 /**
- * How the status or the type of a record is shown: icon and text, and a colour for the status
- * (docs/05).
+ * How the status, the outcome or the type of a record is shown: icon and text, and a colour for the
+ * badges (docs/05).
  *
  * @param messageKey key of the translated name
  * @param icon icon name without the {@code md-icon-} prefix
@@ -34,6 +35,18 @@ public record ChangeLabel(String messageKey, String icon, String style) {
           case ACCESS_REVOKE -> "lock";
         };
     return new ChangeLabel("changes.type." + nameOf(type), icon, "");
+  }
+
+  public static ChangeLabel of(Outcome outcome) {
+    return switch (outcome) {
+      case SUCCESS -> outcomeLabel("success", "check-circle");
+      case PARTIAL -> outcomeLabel("partial", "alert-triangle");
+      case FAILED_ROLLED_BACK -> outcomeLabel("failed", "x-circle");
+    };
+  }
+
+  private static ChangeLabel outcomeLabel(String name, String icon) {
+    return new ChangeLabel("changes.outcome." + name, icon, "badge-outcome-" + name);
   }
 
   private static ChangeLabel statusLabel(ChangeStatus status, String icon, String style) {

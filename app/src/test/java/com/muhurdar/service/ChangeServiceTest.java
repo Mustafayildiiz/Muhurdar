@@ -1,5 +1,6 @@
 package com.muhurdar.service;
 
+import static java.util.stream.Collectors.joining;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,10 +10,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.muhurdar.core.exception.BusinessException;
@@ -55,6 +58,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -76,6 +81,7 @@ class ChangeServiceTest {
       mock(SystemChangeDetailRepository.class);
   private final TargetSystemRepository systemRepository = mock(TargetSystemRepository.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final ChangeService service =
       new ChangeService(
           currentUser,
@@ -87,6 +93,7 @@ class ChangeServiceTest {
           new ChangeActionService(
               new DecisionPolicy(
                   mock(DelegationResolver.class), mock(AccessRequestDetailRepository.class))),
+          new ChangeTransitions(changeRepository, auditService, eventPublisher),
           new ChangeMapperImpl(),
           auditService,
           new MutableClock(NOW));
@@ -157,7 +164,9 @@ class ChangeServiceTest {
     assertNull(created.systemChange().steps(), "blank text counts as missing");
     assertEquals(List.of("Yedek alındı"), created.systemChange().checklist());
     assertNull(created.accessRequest());
-    assertEquals(List.of(ChangeAction.EDIT, ChangeAction.SUBMIT), created.allowedActions());
+    assertEquals(
+        List.of(ChangeAction.EDIT, ChangeAction.SUBMIT, ChangeAction.CANCEL),
+        created.allowedActions());
     assertEquals(OffsetDateTime.parse("2026-12-22T12:00:00+03:00"), created.createdAt());
     verify(auditService)
         .record(
@@ -338,24 +347,117 @@ class ChangeServiceTest {
   @ParameterizedTest
   @CsvSource({
     "PENDING_APPROVAL, PENDING_EDIT_FORBIDDEN",
-    "APPROVED, INVALID_STATE_TRANSITION",
     "IN_PROGRESS, INVALID_STATE_TRANSITION",
     "IMPLEMENTED, INVALID_STATE_TRANSITION",
     "CLOSED, INVALID_STATE_TRANSITION",
     "CANCELLED, INVALID_STATE_TRANSITION"
   })
-  void onlyDraftsAreEdited(ChangeStatus status, ErrorCode expected) {
+  void onlyDraftsAndApprovedRecordsAreEdited(ChangeStatus status, ErrorCode expected) {
     change.setStatus(status);
 
-    assertEquals(List.of(), service.detail(ID).allowedActions());
     assertRejected(expected, () -> service.updateSystemChange(ID, request(LOW_SYSTEM, "LOW")));
+  }
+
+  @Test
+  @Tag("R4")
+  @Tag("R7")
+  void editedApprovedRecordIsTheDraftOfANewRevision() {
+    change.setStatus(ChangeStatus.APPROVED);
+
+    ChangeDetail edited =
+        service.updateSystemChange(
+            ID,
+            new SystemChangeRequest(
+                "Bakım",
+                "Açıklama",
+                LOW_SYSTEM,
+                null,
+                "Yedekten dön",
+                List.of("Yedek"),
+                null,
+                RiskLevel.LOW,
+                3L));
+
+    assertEquals(ChangeStatus.DRAFT, edited.status());
+    assertEquals(3, edited.revision());
+    assertEquals(NOW, change.getUpdatedAt());
+    InOrder audit = inOrder(auditService);
+    audit
+        .verify(auditService)
+        .record(
+            eq(AuditAction.CHANGE_UPDATED),
+            eq("CHANGE"),
+            eq(ID),
+            any(),
+            eq(Map.of("backoutPlan", "Yedekten dön", "revision", 3)));
+    audit
+        .verify(auditService)
+        .record(
+            AuditAction.CHANGE_RETURNED_TO_DRAFT,
+            "CHANGE",
+            ID,
+            null,
+            Map.of("reason", "EDITED_AFTER_APPROVAL", "newRevision", 3));
+    verifyNoMoreInteractions(auditService);
+    verify(eventPublisher)
+        .publishEvent(
+            new ChangeReturnedToDraftEvent(
+                ID, ChangeReturnedToDraftEvent.Reason.EDITED_AFTER_APPROVAL));
+  }
+
+  @Test
+  @Tag("R4")
+  void approvalsStayValidWhileTheContentIsTheSame() {
+    change.setStatus(ChangeStatus.APPROVED);
+
+    ChangeDetail saved =
+        service.updateSystemChange(
+            ID,
+            new SystemChangeRequest(
+                "Bakım",
+                "Açıklama",
+                LOW_SYSTEM,
+                "",
+                null,
+                List.of("Yedek"),
+                null,
+                RiskLevel.LOW,
+                3L));
+
+    assertEquals(ChangeStatus.APPROVED, saved.status());
+    assertEquals(2, saved.revision());
+    verify(changeRepository, never()).saveAndFlush(any());
+    verifyNoInteractions(auditService, eventPublisher);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "SYSTEM_CHANGE, DRAFT, EDIT SUBMIT CANCEL",
+    "SYSTEM_CHANGE, PENDING_APPROVAL, CANCEL",
+    "SYSTEM_CHANGE, APPROVED, EDIT CANCEL START",
+    "SYSTEM_CHANGE, IN_PROGRESS, RECORD_RESULT",
+    "SYSTEM_CHANGE, IMPLEMENTED, CLOSE",
+    "SYSTEM_CHANGE, CLOSED, ''",
+    "SYSTEM_CHANGE, CANCELLED, ''",
+    "ACCESS_REQUEST, DRAFT, SUBMIT CANCEL",
+    "ACCESS_REQUEST, PENDING_APPROVAL, CANCEL",
+    "ACCESS_REQUEST, APPROVED, CANCEL",
+    "ACCESS_REQUEST, CLOSED, ''"
+  })
+  void requesterIsOfferedWhatTheStatusAllows(
+      ChangeType type, ChangeStatus status, String expected) {
+    change.setType(type);
+    change.setStatus(status);
+
+    assertEquals(
+        expected,
+        service.detail(ID).allowedActions().stream().map(Enum::name).collect(joining(" ")));
   }
 
   @Test
   void otherRecordTypesAreNotEditedAsASystemChange() {
     change.setType(ChangeType.ACCESS_REQUEST);
 
-    assertEquals(List.of(ChangeAction.SUBMIT), service.detail(ID).allowedActions());
     assertRejected(
         ErrorCode.INVALID_STATE_TRANSITION,
         () -> service.updateSystemChange(ID, request(LOW_SYSTEM, "LOW")));

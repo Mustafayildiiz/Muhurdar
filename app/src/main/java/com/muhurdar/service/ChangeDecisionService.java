@@ -17,7 +17,6 @@ import com.muhurdar.model.Role;
 import com.muhurdar.model.RoleEntity;
 import com.muhurdar.model.User;
 import com.muhurdar.repository.ApprovalStepRepository;
-import com.muhurdar.repository.ChangeRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -27,7 +26,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -38,39 +36,33 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChangeDecisionService {
 
-  static final String STEP_ENTITY_TYPE = "APPROVAL_STEP";
-
-  private static final String CHANGE_ID = "changeId";
   private static final int MAX_PAGE_SIZE = 100;
 
   private final CurrentUser currentUser;
   private final ChangeService changeService;
   private final DecisionPolicy decisionPolicy;
-  private final ChangeRepository changeRepository;
+  private final ChangeTransitions transitions;
   private final ApprovalStepRepository stepRepository;
   private final ChangeMapper mapper;
   private final AuditService auditService;
-  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public ChangeDecisionService(
       CurrentUser currentUser,
       ChangeService changeService,
       DecisionPolicy decisionPolicy,
-      ChangeRepository changeRepository,
+      ChangeTransitions transitions,
       ApprovalStepRepository stepRepository,
       ChangeMapper mapper,
       AuditService auditService,
-      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
     this.decisionPolicy = decisionPolicy;
-    this.changeRepository = changeRepository;
+    this.transitions = transitions;
     this.stepRepository = stepRepository;
     this.mapper = mapper;
     this.auditService = auditService;
-    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
@@ -99,11 +91,15 @@ public class ChangeDecisionService {
     if (complete) {
       change.setStatus(ChangeStatus.APPROVED);
     }
-    store(change, now);
+    transitions.store(change, now);
     Map<String, Object> approved = decisionValues(opened);
     approved.put("asDelegate", opened.asDelegate());
     auditService.record(
-        AuditAction.STEP_APPROVED, STEP_ENTITY_TYPE, opened.step().getId(), null, approved);
+        AuditAction.STEP_APPROVED,
+        ChangeTransitions.STEP_ENTITY_TYPE,
+        opened.step().getId(),
+        null,
+        approved);
     if (complete) {
       auditService.record(
           AuditAction.CHANGE_APPROVED,
@@ -128,45 +124,14 @@ public class ChangeDecisionService {
     Map<String, Object> rejected = decisionValues(opened);
     rejected.put("comment", comment);
     auditService.record(
-        AuditAction.STEP_REJECTED, STEP_ENTITY_TYPE, opened.step().getId(), null, rejected);
-    returnToDraft(opened.change(), opened.later(), ChangeReturnedToDraftEvent.Reason.REJECTED, now);
-    return changeService.detail(id);
-  }
-
-  /**
-   * Makes a record the draft of a new revision, for which none of the present steps counts (R4).
-   *
-   * @param open the steps nobody will decide any more
-   */
-  void returnToDraft(
-      Change change,
-      List<ApprovalStep> open,
-      ChangeReturnedToDraftEvent.Reason reason,
-      Instant now) {
-    for (ApprovalStep step : open) {
-      step.setDecision(Decision.VOID);
-      step.setDecidedAt(now);
-    }
-    change.setRevision(change.getRevision() + 1);
-    change.setStatus(ChangeStatus.DRAFT);
-    store(change, now);
-    Long id = change.getId();
-    if (!open.isEmpty()) {
-      // One event for several steps, so it names them in its value and not as its entity.
-      auditService.record(
-          AuditAction.STEPS_VOIDED,
-          STEP_ENTITY_TYPE,
-          null,
-          null,
-          Map.of(CHANGE_ID, id, "stepIds", open.stream().map(ApprovalStep::getId).toList()));
-    }
-    auditService.record(
-        AuditAction.CHANGE_RETURNED_TO_DRAFT,
-        ChangeService.ENTITY_TYPE,
-        id,
+        AuditAction.STEP_REJECTED,
+        ChangeTransitions.STEP_ENTITY_TYPE,
+        opened.step().getId(),
         null,
-        Map.of("reason", reason.name(), "newRevision", change.getRevision()));
-    eventPublisher.publishEvent(new ChangeReturnedToDraftEvent(id, reason));
+        rejected);
+    transitions.returnToDraft(
+        opened.change(), opened.later(), ChangeReturnedToDraftEvent.Reason.REJECTED, now);
+    return changeService.detail(id);
   }
 
   /** The steps that wait for the user, also on behalf of others; the longest waiting one first. */
@@ -239,15 +204,9 @@ public class ChangeDecisionService {
     }
   }
 
-  void store(Change change, Instant now) {
-    // Also raises the version of the record when only a step has changed.
-    change.setUpdatedAt(now);
-    changeRepository.saveAndFlush(change);
-  }
-
   private static Map<String, Object> decisionValues(Opened opened) {
     Map<String, Object> values = new LinkedHashMap<>();
-    values.put(CHANGE_ID, opened.change().getId());
+    values.put(ChangeTransitions.CHANGE_ID, opened.change().getId());
     values.put("stepOrder", opened.step().getStepOrder());
     values.put("actedById", opened.user().getId());
     return values;

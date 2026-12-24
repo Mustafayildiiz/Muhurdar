@@ -62,13 +62,18 @@ public record TimelineStep(
     }
   }
 
-  /** The steps of the present revision; the ones of older revisions no longer count (R4). */
-  static List<TimelineStep> of(ChangeDetail change) {
+  /**
+   * The steps of a revision; only one of the present revision can have its turn (R4).
+   *
+   * @param submittedAt since when the first step has been waiting; null when that is unknown
+   */
+  static List<TimelineStep> of(ChangeDetail change, int revision, OffsetDateTime submittedAt) {
     List<TimelineStep> steps = new ArrayList<>();
-    boolean turnTaken = change.status() != ChangeStatus.PENDING_APPROVAL;
-    OffsetDateTime previousDecision = null;
+    boolean turnTaken =
+        change.status() != ChangeStatus.PENDING_APPROVAL || revision != change.revision();
+    OffsetDateTime previousDecision = submittedAt;
     for (ApprovalStepResponse step : change.approvalSteps()) {
-      if (step.revision() != change.revision()) {
+      if (step.revision() != revision) {
         continue;
       }
       if (step.decision() == Decision.PENDING && !turnTaken) {

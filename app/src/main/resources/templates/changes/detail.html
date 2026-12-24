@@ -10,6 +10,9 @@
   <th:block th:replace="~{fragments/decision :: toasts}"></th:block>
   <div th:replace="~{fragments/alerts :: toast(#{risk.raised.title},
       ${raisedChange} ? #{risk.raised.text(${raisedChange})})}"></div>
+  <div th:replace="~{fragments/alerts :: toast(#{changes.unchanged.title},
+      ${unchangedChange} ? #{changes.unchanged.text(${unchangedChange})})}"></div>
+  <th:block th:replace="~{fragments/lifecycle :: toasts}"></th:block>
 
   <div class="md-page-header md-record-header">
     <div>
@@ -39,21 +42,41 @@
           <th:block th:case="'MEDIUM'" th:text="#{changes.floor(#{risk.medium})}"></th:block>
           <th:block th:case="'HIGH'" th:text="#{changes.floor(#{risk.high})}"></th:block>
         </span>
+        <th:block th:if="${outcome}">
+          <span th:replace="~{fragments/change :: outcome(${outcome}, 'badge-outcome')}"></span>
+        </th:block>
       </p>
     </div>
-    <div th:if="${canSubmit or canEdit}" class="md-page-actions">
-      <form th:if="${canSubmit}" method="post" th:action="@{/changes/{id}/submit(id=${change.id})}">
-        <input type="hidden" name="version" th:value="${change.version}">
-        <button type="submit" class="btn btn-primary" data-testid="btn-submit">
-          <span class="md-icon md-icon-arrow-right" aria-hidden="true"></span>
-          <span th:text="#{changes.submit}"></span>
-        </button>
-      </form>
-      <a th:if="${canEdit}" th:href="@{/changes/{id}/edit(id=${change.id})}"
+    <!--/* The buttons of the requester; the main one of the status comes first. */-->
+    <div th:if="${change.requester.username == shell.username and !actions.isEmpty()}"
+         class="md-page-actions">
+      <th:block th:if="${actions.contains('SUBMIT')}">
+        <form th:replace="~{fragments/lifecycle :: action-button(@{/changes/{id}/submit(id=${change.id})},
+            ${change.version}, 'arrow-right', #{changes.submit}, 'btn-submit')}"></form>
+      </th:block>
+      <th:block th:if="${actions.contains('START')}">
+        <form th:replace="~{fragments/lifecycle :: action-button(@{/changes/{id}/start(id=${change.id})},
+            ${change.version}, 'play', #{changes.start}, 'btn-start')}"></form>
+      </th:block>
+      <button th:if="${actions.contains('RECORD_RESULT')}" type="button" class="btn btn-primary"
+              data-bs-toggle="modal" data-bs-target="#modal-result" data-testid="btn-result">
+        <span class="md-icon md-icon-check-circle" aria-hidden="true"></span>
+        <span th:text="#{changes.result}"></span>
+      </button>
+      <th:block th:if="${actions.contains('CLOSE')}">
+        <form th:replace="~{fragments/lifecycle :: action-button(@{/changes/{id}/close(id=${change.id})},
+            ${change.version}, 'lock', #{changes.close}, 'btn-close')}"></form>
+      </th:block>
+      <a th:if="${actions.contains('EDIT')}" th:href="@{/changes/{id}/edit(id=${change.id})}"
          class="btn btn-outline" data-testid="btn-edit">
         <span class="md-icon md-icon-pencil" aria-hidden="true"></span>
         <span th:text="#{common.edit}"></span>
       </a>
+      <button th:if="${actions.contains('CANCEL')}" type="button" class="btn btn-outline"
+              data-bs-toggle="modal" data-bs-target="#modal-cancel" data-testid="btn-cancel">
+        <span class="md-icon md-icon-ban" aria-hidden="true"></span>
+        <span th:text="#{changes.cancel}"></span>
+      </button>
     </div>
     <div th:if="${decision}" class="md-page-actions">
       <th:block th:replace="~{fragments/decision :: buttons(${decision}, '', true)}"></th:block>
@@ -72,7 +95,7 @@
   </th:block>
   <!--/* The dialogs show the errors of their fields themselves. */-->
   <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done},
-      ${notSubmitted} or ${rejection} or ${refusedRaise} ? null : ${apiError})}"></div>
+      ${notSubmitted} or ${rejection} or ${refusedRaise} or ${refusedResult} ? null : ${apiError})}"></div>
   <div th:if="${rejectedStep}" class="alert alert-danger md-alert" data-testid="alert-rejected">
     <span class="md-icon md-icon-20 md-icon-x-circle" aria-hidden="true"></span>
     <div>
@@ -80,7 +103,7 @@
       <p class="md-multiline"
          th:with="time=${#temporals.format(rejectedStep.decidedAt, #messages.msg('format.date_time'))}"
          th:text="#{changes.rejected.text(${rejectedStep.comment}, ${rejectedStep.actedBy.fullName}, ${time})}"></p>
-      <p th:if="${canSubmit}" th:text="#{changes.rejected.next}"></p>
+      <p th:if="${actions.contains('SUBMIT')}" th:text="#{changes.rejected.next}"></p>
     </div>
   </div>
   <!--/* The risk was raised, and the permission is requested for longer than HIGH allows. */-->
@@ -92,7 +115,7 @@
       <p th:text="#{changes.returned.text}"></p>
       <p th:if="${returnedStep.comment != null}" class="md-multiline"
          th:text="#{changes.returned.comment(${returnedStep.comment})}"></p>
-      <p th:if="${canSubmit}" th:text="#{changes.returned.next}"></p>
+      <p th:if="${actions.contains('SUBMIT')}" th:text="#{changes.returned.next}"></p>
     </div>
   </div>
   <div th:if="${securityStepAdded}" class="alert alert-warning md-alert"
@@ -103,25 +126,71 @@
       <p th:text="#{changes.raised.text}"></p>
     </div>
   </div>
-  <div th:if="${change.status.name() == 'PENDING_APPROVAL'
-           and change.requester.username == shell.username}"
-       class="alert alert-info md-alert" data-testid="alert-pending-locked">
-    <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
-    <div>
-      <p class="md-alert-title" th:text="#{changes.locked.title}"></p>
-      <p th:text="#{changes.locked.text}"></p>
-    </div>
-  </div>
+  <th:block th:switch="${change.status.name()}">
+    <th:block th:case="'PENDING_APPROVAL'">
+      <th:block th:if="${change.revision > 1}">
+        <div th:replace="~{fragments/lifecycle :: notice('info', 'info',
+            #{changes.revised.title(${change.revision})}, #{changes.revised.text},
+            ${'alert-revision-' + change.revision})}"></div>
+      </th:block>
+      <th:block th:if="${change.revision == 1 and change.requester.username == shell.username}">
+        <div th:replace="~{fragments/lifecycle :: notice('info', 'info', #{changes.locked.title},
+            #{changes.locked.text}, 'alert-pending-locked')}"></div>
+      </th:block>
+    </th:block>
+    <th:block th:case="'APPROVED'">
+      <th:block th:if="${change.plannedAtPassed}">
+        <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+            #{changes.planned_passed.title},
+            #{changes.planned_passed.text(${#temporals.format(change.plannedAt, #messages.msg('format.date_time'))})},
+            'alert-planned-passed')}"></div>
+      </th:block>
+      <th:block th:if="${actions.contains('EDIT')}">
+        <div th:replace="~{fragments/lifecycle :: notice('info', 'info', #{changes.approved.title},
+            #{changes.approved.text}, 'alert-approved')}"></div>
+      </th:block>
+    </th:block>
+    <th:block th:case="'IN_PROGRESS'">
+      <th:block th:if="${actions.contains('RECORD_RESULT')}">
+        <div th:replace="~{fragments/lifecycle :: notice('info', 'info',
+            #{changes.in_progress.title}, #{changes.in_progress.text}, 'alert-in-progress')}"></div>
+      </th:block>
+    </th:block>
+    <th:block th:case="'CLOSED'">
+      <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
+          #{changes.closed.title}, #{changes.closed.text}, 'alert-closed')}"></div>
+    </th:block>
+    <th:block th:case="'CANCELLED'">
+      <th:block th:if="${change.cancelledAt}"
+                th:with="time=${#temporals.format(change.cancelledAt, #messages.msg('format.date_time'))}">
+        <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+            #{changes.cancelled.title},
+            ${stepsVoided} ? #{changes.cancelled.text_steps(${change.requester.fullName}, ${time})}
+                : #{changes.cancelled.text(${change.requester.fullName}, ${time})},
+            'alert-cancelled')}"></div>
+      </th:block>
+    </th:block>
+  </th:block>
 
   <div class="md-columns">
     <div>
       <ul class="nav nav-tabs md-tabs">
         <li class="nav-item">
-          <a class="nav-link active" href="#record" aria-current="page"
+          <a class="nav-link" th:classappend="${!history} ? 'active'"
+             th:aria-current="${!history} ? 'page'" th:href="@{/changes/{id}(id=${change.id})}"
              th:text="#{changes.tab.info}" data-testid="tab-info"></a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link" th:classappend="${history} ? 'active'"
+             th:aria-current="${history} ? 'page'"
+             th:href="@{/changes/{id}/revisions(id=${change.id})}"
+             th:text="#{changes.revisions}" data-testid="tab-revisions"></a>
+        </li>
       </ul>
-      <div id="record" class="md-panel md-record">
+      <th:block th:if="${history}">
+        <section th:replace="~{fragments/revisions :: card(${change.id}, ${revisions}, ${from})}"></section>
+      </th:block>
+      <div th:unless="${history}" class="md-panel md-record">
         <section>
           <h2 class="md-section-title" th:text="#{changes.section.general}"></h2>
           <dl class="md-facts">
@@ -183,26 +252,56 @@
                th:text="#{changes.missing}"></p>
           </section>
         </th:block>
+        <section th:if="${outcome}" data-testid="record-result">
+          <h2 class="md-section-title" th:text="#{changes.result.section}"></h2>
+          <p><span th:replace="~{fragments/change :: outcome(${outcome}, 'record-outcome')}"></span></p>
+          <p th:if="${change.resultNote != null}" class="md-multiline" th:text="${change.resultNote}"
+             data-testid="record-result-note"></p>
+        </section>
       </div>
     </div>
-    <aside class="md-panel md-panel-list" aria-labelledby="timeline-title"
-           data-testid="card-timeline">
-      <h2 class="md-section-title" id="timeline-title" th:text="#{changes.timeline}"></h2>
-      <p th:if="${#lists.isEmpty(steps)}" class="form-text" data-testid="empty-timeline"
-         th:text="${draft} ? #{error.approver_not_found} : #{changes.timeline.empty}"></p>
-      <th:block th:unless="${#lists.isEmpty(steps)}">
-        <p th:if="${draft}" class="form-text" th:text="#{changes.timeline.preview}"
-           data-testid="timeline-preview"></p>
-        <ol th:replace="~{fragments/timeline :: steps(${steps}, ${draft})}"></ol>
+    <aside class="md-aside">
+      <section class="md-panel md-panel-list" aria-labelledby="timeline-title"
+               data-testid="card-timeline">
+        <h2 class="md-section-title" id="timeline-title" th:text="#{changes.timeline}"></h2>
+        <th:block th:each="group, row : ${timeline}">
+          <p th:unless="${row.first}" class="md-timeline-divider"
+             th:text="${group.preview} ? #{changes.revision.draft_short(${group.revision})}
+                 : (${group.submittedAt} ? #{changes.revision.submitted(${group.revision},
+                     ${#temporals.format(group.submittedAt, #messages.msg('format.date_time'))})}
+                 : #{changes.revision(${group.revision})})"></p>
+          <p th:if="${#lists.isEmpty(group.steps)}" class="form-text" data-testid="empty-timeline"
+             th:text="${group.preview} ? #{error.approver_not_found} : #{changes.timeline.empty}"></p>
+          <th:block th:unless="${#lists.isEmpty(group.steps)}">
+            <p th:if="${group.preview}" class="form-text" th:text="#{changes.timeline.preview}"
+               data-testid="timeline-preview"></p>
+            <ol th:replace="~{fragments/timeline :: steps(${group})}"></ol>
+          </th:block>
+        </th:block>
+      </section>
+      <!--/* A new revision that nobody has submitted yet: what was wrong with the one before? */-->
+      <th:block th:if="${draft and !history and change.revision > 1}">
+        <section th:replace="~{fragments/revisions :: card(${change.id}, ${revisions}, null)}"></section>
       </th:block>
     </aside>
   </div>
+  <th:block th:if="${differences != null}">
+    <section th:replace="~{fragments/revisions :: difference(${from}, ${to}, ${differences})}"></section>
+  </th:block>
   <th:block th:if="${decision}">
     <th:block th:replace="~{fragments/decision :: dialogs('/changes')}"></th:block>
   </th:block>
   <th:block th:if="${riskRaise}">
     <div th:replace="~{fragments/raise-risk :: dialog(${change}, ${riskRaise}, ${refusedRaise})}"></div>
   </th:block>
+  <th:block th:if="${actions.contains('CANCEL')}">
+    <div th:replace="~{fragments/lifecycle :: cancel-dialog(${change})}"></div>
+  </th:block>
+  <th:block th:if="${actions.contains('RECORD_RESULT')}">
+    <div th:replace="~{fragments/lifecycle :: result-dialog(${change}, ${refusedResult})}"></div>
+  </th:block>
+  <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
+  <script th:src="@{/js/dialog.js}" defer></script>
 </th:block>
 </body>
 </html>

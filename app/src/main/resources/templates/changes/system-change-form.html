@@ -24,6 +24,10 @@
   <th:block th:if="${notSubmitted}">
     <div th:replace="~{fragments/alerts :: submit-error(#{alert.not_submitted}, ${apiError}, ${fieldErrors})}"></div>
   </th:block>
+  <th:block th:if="${change != null and change.status.name() == 'APPROVED'}">
+    <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+        #{changes.approved.edit_title}, #{changes.approved.text}, 'alert-approved-edit')}"></div>
+  </th:block>
   <div class="md-columns">
     <form method="post" class="md-stack" data-change-form
           th:action="${change} ? @{/changes/{id}/edit(id=${change.id})} : @{/changes/new}">

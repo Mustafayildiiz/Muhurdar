@@ -8,6 +8,13 @@
   <span th:text="#{${label.messageKey}}"></span>
 </span>
 
+<!--/* Outcome badge: icon and text (docs/05). label: ChangeLabel. */-->
+<span th:fragment="outcome(label, testId)" class="badge" th:classappend="${label.style}"
+      th:data-testid="${testId}">
+  <span class="md-icon" th:classappend="${'md-icon-' + label.icon}" aria-hidden="true"></span>
+  <span th:text="#{${label.messageKey}}"></span>
+</span>
+
 <!--/* Record type: icon and text, no badge (docs/05). label: ChangeLabel. */-->
 <span th:fragment="type(label)" class="md-role md-record-type">
   <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + label.icon}"
