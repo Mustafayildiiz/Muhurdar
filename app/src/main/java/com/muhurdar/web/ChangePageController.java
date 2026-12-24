@@ -7,12 +7,15 @@ import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.RiskRaiseRequest;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
+import com.muhurdar.model.RiskLevel;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
+import com.muhurdar.service.RiskRaiseService;
 import com.muhurdar.service.TargetSystemService;
 import com.muhurdar.web.FormTexts.FieldText;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,6 +45,7 @@ public class ChangePageController {
   private static final String FORM = "form";
   private static final String FILTER = "filter";
   private static final String NOT_SUBMITTED = "notSubmitted";
+  private static final String RISK_RAISE = "riskRaise";
   private static final String REDIRECT = "redirect:";
 
   private static final List<StatusOption> STATUS_OPTIONS =
@@ -80,6 +84,13 @@ public class ChangePageController {
               ErrorCode.PLANNED_AT_IN_PAST,
               new FieldText("plannedAt", "changes.error.planned_past")));
 
+  static final FormTexts RAISE_TEXTS =
+      new FormTexts(
+          Map.of("riskLevel", "risk.error", "comment", "approvals.error.comment"),
+          Map.of(
+              ErrorCode.RISK_DOWNGRADE_FORBIDDEN,
+              new FieldText("riskLevel", "error.risk_downgrade_forbidden")));
+
   /** A status to filter by, with its value and how it is shown. */
   public record StatusOption(ChangeStatus value, ChangeLabel label) {}
 
@@ -98,6 +109,7 @@ public class ChangePageController {
   private final ChangeSubmissionService submissionService;
   private final TargetSystemService targetSystemService;
   private final DecisionHandler decisionHandler;
+  private final RiskRaiseService riskRaiseService;
   private final FormHandler formHandler;
 
   public ChangePageController(
@@ -105,11 +117,13 @@ public class ChangePageController {
       ChangeSubmissionService submissionService,
       TargetSystemService targetSystemService,
       DecisionHandler decisionHandler,
+      RiskRaiseService riskRaiseService,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
     this.targetSystemService = targetSystemService;
     this.decisionHandler = decisionHandler;
+    this.riskRaiseService = riskRaiseService;
     this.formHandler = formHandler;
   }
 
@@ -138,7 +152,7 @@ public class ChangePageController {
   }
 
   /** Reached by reloading or changing the language after a refused action. */
-  @GetMapping({"/{id}/submit", "/{id}/approve", "/{id}/reject"})
+  @GetMapping({"/{id}/submit", "/{id}/approve", "/{id}/reject", "/{id}/raise-risk"})
   public String acted(@PathVariable Long id) {
     return REDIRECT + PATH + "/" + id;
   }
@@ -188,6 +202,36 @@ public class ChangePageController {
         .orElseGet(() -> detailView(model, id));
   }
 
+  @PostMapping("/{id}/raise-risk")
+  public String raiseRisk(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      @RequestParam(required = false) RiskLevel riskLevel,
+      @RequestParam(required = false) String comment,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    RiskRaiseRequest request =
+        new RiskRaiseRequest(version, riskLevel, DecisionHandler.withPlainLines(comment));
+    return formHandler
+        .submit(() -> riskRaiseService.raise(id, request), RAISE_TEXTS, model, response, request)
+        .map(
+            change -> {
+              redirect.addFlashAttribute("raisedChange", change.displayNo());
+              return REDIRECT + PATH + "/" + id;
+            })
+        .orElseGet(
+            () -> {
+              String view = detailView(model, id);
+              boolean aboutAField =
+                  !((Map<?, ?>) model.getAttribute(FormHandler.FIELD_ERRORS)).isEmpty();
+              if (aboutAField && model.getAttribute(RISK_RAISE) != null) {
+                model.addAttribute("refusedRaise", request);
+              }
+              return view;
+            });
+  }
+
   @GetMapping("/new")
   public String newSystemChange(Model model) {
     return formView(model, SystemChangeForm.empty());
@@ -227,7 +271,7 @@ public class ChangePageController {
     if (!change.allowedActions().contains(ChangeAction.EDIT)) {
       return REDIRECT + PATH + "/" + id;
     }
-    model.addAttribute("change", change);
+    addEdited(model, change);
     return formView(model, SystemChangeForm.of(change));
   }
 
@@ -257,10 +301,15 @@ public class ChangePageController {
             () -> {
               // The form keeps the version it was opened with, so a second try cannot overwrite
               // an edit made meanwhile.
-              model.addAttribute("change", changeService.detail(id));
+              addEdited(model, changeService.detail(id));
               model.addAttribute(NOT_SUBMITTED, andSubmit);
               return formView(model, form);
             });
+  }
+
+  private void addEdited(Model model, ChangeDetail change) {
+    model.addAttribute("change", change);
+    model.addAttribute("raisedFloor", changeService.raisedRiskFloor(change.id()).orElse(null));
   }
 
   private static SystemChangeForm withChecklist(
@@ -283,20 +332,36 @@ public class ChangePageController {
     model.addAttribute("canEdit", change.allowedActions().contains(ChangeAction.EDIT));
     model.addAttribute("canSubmit", change.allowedActions().contains(ChangeAction.SUBMIT));
     model.addAttribute("decision", DecisionTarget.of(change));
-    model.addAttribute("rejectedStep", draft ? rejectedStepBefore(change) : null);
+    if (change.allowedActions().contains(ChangeAction.RAISE_RISK)) {
+      model.addAttribute(RISK_RAISE, riskRaiseService.outlook(id));
+    }
+    model.addAttribute("securityStepAdded", hasAddedStep(change));
+    ApprovalStepResponse rejectedStep = draft ? firstStepBefore(change, Decision.REJECTED) : null;
+    model.addAttribute("rejectedStep", rejectedStep);
+    // Without a rejection only a raised risk makes a draft of a record that waits for approval.
+    model.addAttribute(
+        "returnedStep",
+        draft && rejectedStep == null ? firstStepBefore(change, Decision.VOID) : null);
     model.addAttribute(
         "steps",
         draft ? TimelineStep.preview(submissionService.previewChain(id)) : TimelineStep.of(change));
     return "changes/detail";
   }
 
-  /** The rejection that made this draft; null when the record was not rejected. */
-  private static ApprovalStepResponse rejectedStepBefore(ChangeDetail change) {
+  /** The first step of the revision before this one with the decision; null when there is none. */
+  private static ApprovalStepResponse firstStepBefore(ChangeDetail change, Decision decision) {
     return change.approvalSteps().stream()
         .filter(step -> step.revision() == change.revision() - 1)
-        .filter(step -> step.decision() == Decision.REJECTED)
+        .filter(step -> step.decision() == decision)
         .findFirst()
         .orElse(null);
+  }
+
+  /** Whether the present chain has got a security step because the risk was raised. */
+  private static boolean hasAddedStep(ChangeDetail change) {
+    return change.status() == ChangeStatus.PENDING_APPROVAL
+        && change.approvalSteps().stream()
+            .anyMatch(step -> step.revision() == change.revision() && step.addedByRiskRaise());
   }
 
   private String formView(Model model, SystemChangeForm form) {

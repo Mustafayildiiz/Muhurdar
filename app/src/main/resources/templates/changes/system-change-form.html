@@ -169,6 +169,10 @@
                   th:aria-describedby="${error} ? 'change-risk-error change-risk-hint'
                       : 'change-risk-hint'"
                   th:attr="data-below-floor=#{changes.form.below_floor}"
+                  th:data-raised-floor="${raisedFloor}"
+                  th:data-raised-hint="${raisedFloor == null ? null
+                      : (raisedFloor.name() == 'HIGH' ? #messages.msg('changes.form.raised_hint.high')
+                      : #messages.msg('changes.form.raised_hint.medium'))}"
                   required data-testid="select-risk">
             <option value="" th:text="#{common.choose}"></option>
             <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>

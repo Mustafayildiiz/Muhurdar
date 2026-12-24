@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Dialog of an approver to raise the risk. change: ChangeDetail, outlook: RiskRaiseOutlook,
+     input: RiskRaiseRequest that was refused, with which the dialog opens again. */-->
+<div th:fragment="dialog(change, outlook, input)" class="modal fade" id="modal-raise-risk"
+     tabindex="-1" aria-labelledby="modal-raise-risk-title" aria-hidden="true"
+     th:data-dialog-open="${input != null} ? 'true'" data-testid="modal-raise-risk">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post"
+          th:action="@{/changes/{id}/raise-risk(id=${change.id})}"
+          th:with="onlyHigh=${outlook.levels.size() == 1}">
+      <header th:replace="~{fragments/decision :: dialog-header('modal-raise-risk-title', #{risk.raise})}"></header>
+      <div class="modal-body md-form">
+        <p class="md-current-risk">
+          <span th:text="#{risk.raise.current}"></span>
+          <th:block th:replace="~{fragments/risk :: badge(${change.riskLevel})}"></th:block>
+        </p>
+
+        <div th:with="error=${fieldErrors['riskLevel']}">
+          <label th:replace="~{fragments/forms :: label('raise-risk-level', #{risk.raise.level})}"></label>
+          <select id="raise-risk-level" name="riskLevel" class="form-select"
+                  th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'raise-risk-level-error raise-risk-level-hint'
+                      : 'raise-risk-level-hint'"
+                  required data-testid="select-new-risk">
+            <option th:unless="${onlyHigh}" value="" th:text="#{common.choose}"></option>
+            <th:block th:each="level : ${outlook.levels}" th:switch="${level.name()}">
+              <option th:case="'MEDIUM'" value="MEDIUM" th:text="#{risk.medium}"
+                      th:selected="${level == input?.riskLevel}"></option>
+              <option th:case="'HIGH'" value="HIGH" th:text="#{risk.high}"
+                      th:selected="${level == input?.riskLevel}"></option>
+            </th:block>
+          </select>
+          <p th:replace="~{fragments/forms :: error('raise-risk-level', ${error})}"></p>
+          <p id="raise-risk-level-hint" class="form-text" th:text="#{risk.raise.hint}"></p>
+        </div>
+
+        <!--/* What HIGH leads to; the script shows it only while HIGH is chosen. */-->
+        <div aria-live="polite" class="md-high-risk-note">
+          <div th:if="${outlook.returnsToDraft}" class="alert alert-warning md-alert"
+               data-high-risk-note data-testid="alert-raise-risk-duration">
+            <span class="md-icon md-icon-20 md-icon-alert-triangle" aria-hidden="true"></span>
+            <div>
+              <p class="md-alert-title" th:text="#{risk.raise.duration.title}"></p>
+              <p th:text="#{risk.raise.duration.text(${outlook.requestedDays})}"></p>
+            </div>
+          </div>
+          <div th:unless="${outlook.returnsToDraft}" class="alert alert-info md-alert"
+               data-high-risk-note data-testid="alert-raise-risk-security">
+            <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
+            <div>
+              <p class="md-alert-title" th:text="#{risk.raise.security.title}"></p>
+              <p th:text="#{risk.raise.security.text}"></p>
+            </div>
+          </div>
+        </div>
+
+        <div th:with="error=${fieldErrors['comment']}">
+          <label class="form-label" for="raise-risk-comment" th:text="#{approvals.comment}"></label>
+          <textarea id="raise-risk-comment" name="comment" class="form-control" rows="4" maxlength="1000"
+                    th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
+                    th:placeholder="#{risk.raise.comment.placeholder}" th:text="${input?.comment}"
+                    th:aria-describedby="${error} ? 'raise-risk-comment-error raise-risk-comment-hint'
+                        : 'raise-risk-comment-hint'"
+                    data-testid="input-raise-risk-comment"></textarea>
+          <p th:replace="~{fragments/forms :: error('raise-risk-comment', ${error})}"></p>
+          <p class="form-text" id="raise-risk-comment-hint" th:text="#{risk.raise.comment.hint}"></p>
+        </div>
+        <input type="hidden" name="version" th:value="${input != null ? input.version : change.version}">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+        <button type="submit" class="btn btn-primary" th:text="#{risk.raise}"
+                data-testid="btn-raise-risk-confirm"></button>
+      </div>
+    </form>
+  </div>
+  <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
+  <script th:src="@{/js/raise-risk.js}" defer></script>
+</div>
+</body>
+</html>

@@ -83,9 +83,8 @@
         <td>
           <th:block th:replace="~{fragments/risk :: badge(${row.change.riskLevel})}"></th:block>
         </td>
-        <!--/* A pending record changes only when a step is decided, so this is when it came. */-->
         <td class="d-none d-lg-table-cell">
-          <time th:replace="~{fragments/change :: date-time(${row.change.updatedAt})}"></time>
+          <time th:replace="~{fragments/change :: date-time(${row.waitingSince})}"></time>
         </td>
         <td>
           <div class="md-row-actions">

@@ -101,6 +101,29 @@ class TimelineStepTest {
   }
 
   @Test
+  void stepOfARaisedRiskIsMarked() {
+    ApprovalStepResponse added =
+        new ApprovalStepResponse(
+            null,
+            1,
+            3,
+            Role.SECURITY,
+            new UserRef(7L, "sec1", "Kerem Öztürk"),
+            null,
+            false,
+            Decision.PENDING,
+            null,
+            null,
+            true);
+
+    List<TimelineStep> steps =
+        TimelineStep.of(change(ChangeStatus.PENDING_APPROVAL, step(1, 2, Decision.PENDING), added));
+
+    assertFalse(steps.getFirst().addedByRiskRaise());
+    assertTrue(steps.getLast().addedByRiskRaise());
+  }
+
+  @Test
   void noStepIsCurrentOutsideTheApproval() {
     assertEquals(
         List.of(State.WAITING),
