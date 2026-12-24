@@ -119,6 +119,25 @@ class RiskRaiseApiIT {
   }
 
   @Test
+  @Tag("R7")
+  void commentsOfOneStepAreKeptTogether() throws Exception {
+    Long id = submitted("emp1", CRM, "LOW");
+    String longest = "x".repeat(1000);
+    ok(raise(id, "mgr1", "MEDIUM", longest));
+    ok(raise(id, "mgr1", "HIGH", longest));
+
+    JsonNode rejected = ok(act(id, "reject", "mgr1", quoted("Plan eksik")));
+
+    assertEquals(longest + "\n" + longest + "\nPlan eksik", commentOf(rejected, 0));
+    assertEquals(
+        "Plan eksik",
+        jdbcTemplate.queryForObject(
+            "SELECT new_value ->> 'comment' FROM audit_logs WHERE action = 'STEP_REJECTED'",
+            String.class),
+        "the audit event holds the reason only");
+  }
+
+  @Test
   void floorFollowsTheSystemWhenNobodyRaisedTheRisk() throws Exception {
     Long id = fixture.completeSystemChange("emp1", ERP, "HIGH");
 
@@ -198,6 +217,7 @@ class RiskRaiseApiIT {
     assertRejected(400, "VALIDATION_FAILED", act(id, "raise-risk", "mgr1", null));
     assertRejected(400, "VALIDATION_FAILED", raise(id, "mgr1", "EXTREME", null));
     assertRejected(400, "VALIDATION_FAILED", raise(id, "mgr1", "HIGH", "x".repeat(1001)));
+    assertRejected(400, "VALIDATION_FAILED", raise(id, "mgr1", "HIGH", "a\\u0000b"));
 
     assertEquals(version, versionOf(id));
     assertEquals(List.of("CHANGE_SUBMITTED"), auditActions());

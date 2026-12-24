@@ -2,6 +2,7 @@ package com.muhurdar.dto;
 
 import com.muhurdar.model.RiskLevel;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -10,4 +11,6 @@ import jakarta.validation.constraints.Size;
  * @param version version of the record the approver has looked at
  */
 public record RiskRaiseRequest(
-    @NotNull Long version, @NotNull RiskLevel riskLevel, @Size(max = 1000) String comment) {}
+    @NotNull Long version,
+    @NotNull RiskLevel riskLevel,
+    @Size(max = 1000) @Pattern(regexp = SystemChangeRequest.STORABLE) String comment) {}
