@@ -64,12 +64,14 @@ class ChangeDecisionServiceTest {
   private final ApprovalStepRepository stepRepository = mock(ApprovalStepRepository.class);
   private final AuditService auditService = mock(AuditService.class);
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+  private final PermissionGranter permissionGranter = mock(PermissionGranter.class);
   private final ChangeDecisionService service =
       new ChangeDecisionService(
           currentUser,
           changeService,
           new DecisionPolicy(delegationResolver, mock(AccessRequestDetailRepository.class)),
           new ChangeTransitions(changeRepository, auditService, eventPublisher),
+          permissionGranter,
           stepRepository,
           new ChangeMapperImpl(),
           auditService,
@@ -125,6 +127,20 @@ class ChangeDecisionServiceTest {
             null,
             Map.of("changeId", ID, "stepOrder", 1, "actedById", 2L, "asDelegate", false));
     verifyNoMoreInteractions(auditService);
+  }
+
+  @Test
+  @Tag("R3")
+  void onlyTheLastApprovalOfAnAccessRequestGrantsThePermission() {
+    change.setType(ChangeType.ACCESS_REQUEST);
+    approved(first, manager);
+    signIn(owner);
+    service.approve(ID, request(null));
+    verifyNoInteractions(permissionGranter);
+
+    signIn(security);
+    service.approve(ID, request(null));
+    verify(permissionGranter).grant(change, NOW);
   }
 
   @Test

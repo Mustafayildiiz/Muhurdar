@@ -12,6 +12,7 @@ import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.AuditAction;
 import com.muhurdar.model.Change;
 import com.muhurdar.model.ChangeStatus;
+import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.RoleEntity;
@@ -42,6 +43,7 @@ public class ChangeDecisionService {
   private final ChangeService changeService;
   private final DecisionPolicy decisionPolicy;
   private final ChangeTransitions transitions;
+  private final PermissionGranter permissionGranter;
   private final ApprovalStepRepository stepRepository;
   private final ChangeMapper mapper;
   private final AuditService auditService;
@@ -52,6 +54,7 @@ public class ChangeDecisionService {
       ChangeService changeService,
       DecisionPolicy decisionPolicy,
       ChangeTransitions transitions,
+      PermissionGranter permissionGranter,
       ApprovalStepRepository stepRepository,
       ChangeMapper mapper,
       AuditService auditService,
@@ -60,6 +63,7 @@ public class ChangeDecisionService {
     this.changeService = changeService;
     this.decisionPolicy = decisionPolicy;
     this.transitions = transitions;
+    this.permissionGranter = permissionGranter;
     this.stepRepository = stepRepository;
     this.mapper = mapper;
     this.auditService = auditService;
@@ -80,7 +84,10 @@ public class ChangeDecisionService {
       List<ApprovalStep> chain,
       List<ApprovalStep> later) {}
 
-  /** Approves the present step; the last approval approves the record. */
+  /**
+   * Approves the present step; the last approval approves the record. The permission of an access
+   * request is then granted at once, which also closes the record.
+   */
   @Transactional
   public ChangeDetail approve(Long id, DecisionRequest request) {
     Opened opened = open(id, request.version());
@@ -107,6 +114,9 @@ public class ChangeDecisionService {
           id,
           null,
           Map.of("revision", change.getRevision()));
+      if (change.getType() == ChangeType.ACCESS_REQUEST) {
+        permissionGranter.grant(change, now);
+      }
     }
     return changeService.detail(id);
   }

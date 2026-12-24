@@ -6,7 +6,8 @@
   <div th:replace="~{fragments/alerts :: toast(#{changes.saved.title},
       ${savedChange} ? #{changes.saved.text(${savedChange})})}"></div>
   <div th:replace="~{fragments/alerts :: toast(#{changes.submitted.title},
-      ${submittedChange} ? #{changes.submitted.text(${submittedChange})})}"></div>
+      ${submittedChange} ? (${change.systemChange != null} ? #{changes.submitted.text(${submittedChange})}
+          : #{access.submitted.text(${submittedChange})}))}"></div>
   <th:block th:replace="~{fragments/decision :: toasts}"></th:block>
   <div th:replace="~{fragments/alerts :: toast(#{risk.raised.title},
       ${raisedChange} ? #{risk.raised.text(${raisedChange})})}"></div>
@@ -67,8 +68,9 @@
         <form th:replace="~{fragments/lifecycle :: action-button(@{/changes/{id}/close(id=${change.id})},
             ${change.version}, 'lock', #{changes.close}, 'btn-close')}"></form>
       </th:block>
-      <a th:if="${actions.contains('EDIT')}" th:href="@{/changes/{id}/edit(id=${change.id})}"
-         class="btn btn-outline" data-testid="btn-edit">
+      <a th:if="${actions.contains('EDIT')}" class="btn btn-outline" data-testid="btn-edit"
+         th:href="${change.systemChange != null} ? @{/changes/{id}/edit(id=${change.id})}
+             : @{/access-requests/{id}/edit(id=${change.id})}">
         <span class="md-icon md-icon-pencil" aria-hidden="true"></span>
         <span th:text="#{common.edit}"></span>
       </a>
@@ -156,9 +158,19 @@
             #{changes.in_progress.title}, #{changes.in_progress.text}, 'alert-in-progress')}"></div>
       </th:block>
     </th:block>
-    <th:block th:case="'CLOSED'">
-      <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
-          #{changes.closed.title}, #{changes.closed.text}, 'alert-closed')}"></div>
+    <th:block th:case="'CLOSED'" th:with="grant=${change.type.name() == 'ACCESS_REQUEST'}">
+      <th:block th:if="${grant and change.outcome?.name() == 'SUCCESS'}">
+        <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
+            #{access.granted.title}, #{access.granted.text}, 'alert-granted')}"></div>
+      </th:block>
+      <th:block th:if="${grant and change.outcome?.name() == 'FAILED_ROLLED_BACK'}">
+        <div th:replace="~{fragments/lifecycle :: notice('danger', 'x-circle',
+            #{access.not_granted.title}, #{access.not_granted.text}, 'alert-not-granted')}"></div>
+      </th:block>
+      <th:block th:unless="${grant}">
+        <div th:replace="~{fragments/lifecycle :: notice('success', 'check-circle',
+            #{changes.closed.title}, #{changes.closed.text}, 'alert-closed')}"></div>
+      </th:block>
     </th:block>
     <th:block th:case="'CANCELLED'">
       <th:block th:if="${change.cancelledAt}"
@@ -213,6 +225,27 @@
                       th:text="#{changes.missing}"></span>
               </dd>
             </div>
+            <th:block th:if="${change.accessRequest}" th:object="${change.accessRequest}">
+              <div>
+                <dt th:text="#{changes.target_user}"></dt>
+                <dd th:text="*{targetUser.fullName}" data-testid="record-target-user"></dd>
+              </div>
+              <div>
+                <dt th:text="#{changes.permission}"></dt>
+                <dd th:text="*{permission.code}" data-testid="record-permission"></dd>
+              </div>
+              <div th:if="*{validUntil}">
+                <dt th:text="#{changes.valid_until}"></dt>
+                <dd>
+                  <time th:datetime="*{validUntil}" data-testid="record-valid-until"
+                        th:text="*{#temporals.format(validUntil, #messages.msg('format.date'))}"></time>
+                </dd>
+              </div>
+              <div th:if="*{reason != null}">
+                <dt th:text="#{changes.reason}"></dt>
+                <dd class="md-multiline" th:text="*{reason}" data-testid="record-reason"></dd>
+              </div>
+            </th:block>
             <div>
               <dt th:text="#{changes.created}"></dt>
               <dd><time th:replace="~{fragments/change :: date-time(${change.createdAt})}"></time></dd>

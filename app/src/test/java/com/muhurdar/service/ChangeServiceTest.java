@@ -439,10 +439,11 @@ class ChangeServiceTest {
     "SYSTEM_CHANGE, IMPLEMENTED, CLOSE",
     "SYSTEM_CHANGE, CLOSED, ''",
     "SYSTEM_CHANGE, CANCELLED, ''",
-    "ACCESS_REQUEST, DRAFT, SUBMIT CANCEL",
+    "ACCESS_REQUEST, DRAFT, EDIT SUBMIT CANCEL",
     "ACCESS_REQUEST, PENDING_APPROVAL, CANCEL",
     "ACCESS_REQUEST, APPROVED, CANCEL",
-    "ACCESS_REQUEST, CLOSED, ''"
+    "ACCESS_REQUEST, CLOSED, ''",
+    "ACCESS_REVOKE, DRAFT, SUBMIT CANCEL"
   })
   void requesterIsOfferedWhatTheStatusAllows(
       ChangeType type, ChangeStatus status, String expected) {

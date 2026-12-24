@@ -18,7 +18,7 @@
   </button>
 </form>
 
-<!--/* What the present status means. title, text: texts, kind: info, success or warning. */-->
+<!--/* What the present status means. title, text: texts, kind: info, success, warning or danger. */-->
 <div th:fragment="notice(kind, icon, title, text, testId)" class="alert md-alert"
      th:classappend="${'alert-' + kind}" th:data-testid="${testId}">
   <span class="md-icon md-icon-20" th:classappend="${'md-icon-' + icon}" aria-hidden="true"></span>

@@ -4,6 +4,7 @@ import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.PendingApproval;
+import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
 
 /**
@@ -11,9 +12,10 @@ import com.muhurdar.model.Decision;
  *
  * @param path address below which the decisions are sent
  * @param nextRole who decides after an approval; null when it is the last one
+ * @param grants whether the last approval also grants the requested permission
  */
 public record DecisionTarget(
-    String path, String displayNo, String title, Long version, RoleView nextRole) {
+    String path, String displayNo, String title, Long version, RoleView nextRole, boolean grants) {
 
   static DecisionTarget of(PendingApproval pending) {
     return new DecisionTarget(
@@ -21,7 +23,8 @@ public record DecisionTarget(
         pending.change().displayNo(),
         pending.change().title(),
         pending.version(),
-        pending.nextRole() == null ? null : RoleView.of(pending.nextRole()));
+        pending.nextRole() == null ? null : RoleView.of(pending.nextRole()),
+        pending.change().type() == ChangeType.ACCESS_REQUEST);
   }
 
   /**
@@ -43,6 +46,7 @@ public record DecisionTarget(
             .map(ApprovalStepResponse::requiredRole)
             .map(RoleView::of)
             .findFirst()
-            .orElse(null));
+            .orElse(null),
+        change.type() == ChangeType.ACCESS_REQUEST);
   }
 }

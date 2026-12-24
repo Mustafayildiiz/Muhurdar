@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* What submitting the request on the form would lead to. preview: AccessRequestPreview or null
+     while something is not chosen yet, chain: TimelineGroup. The script of the form replaces the
+     content of the two parts on the page with the one of the parts below. */-->
+<th:block th:fragment="parts">
+  <div data-preview="chain"><th:block th:replace="~{access-requests/preview :: chain}"></th:block></div>
+  <div data-preview="conflict"><th:block th:replace="~{access-requests/preview :: conflict}"></th:block></div>
+</th:block>
+
+<th:block th:fragment="chain">
+  <p th:if="${preview == null}" class="form-text" th:text="#{access.chain.choose}"
+     data-testid="empty-timeline"></p>
+  <th:block th:if="${preview != null}">
+    <p th:if="${#lists.isEmpty(chain.steps)}" class="form-text" th:text="#{error.approver_not_found}"
+       data-testid="empty-timeline"></p>
+    <th:block th:unless="${#lists.isEmpty(chain.steps)}">
+      <p class="form-text" th:text="#{access.chain.text}"></p>
+      <ol th:replace="~{fragments/timeline :: steps(${chain})}"></ol>
+    </th:block>
+  </th:block>
+</th:block>
+
+<!--/* The permission in the way is named only to those who may see the permissions of the user. */-->
+<th:block th:fragment="conflict">
+  <div th:if="${preview != null and preview.conflicting}" class="alert alert-warning md-alert"
+       data-testid="alert-sod-conflict">
+    <span class="md-icon md-icon-20 md-icon-alert-triangle" aria-hidden="true"></span>
+    <div>
+      <p class="md-alert-title" th:text="#{access.conflict.title}"></p>
+      <p th:text="${preview.conflictingPermission != null}
+          ? #{access.conflict.text(${preview.targetUser.fullName}, ${preview.conflictingPermission}, ${preview.permission})}
+          : #{access.conflict.text_hidden(${preview.targetUser.fullName}, ${preview.permission})}"></p>
+    </div>
+  </div>
+</th:block>
+</body>
+</html>

@@ -49,6 +49,15 @@ public final class HtmlPage {
         .find();
   }
 
+  /** Looks at one list only, for pages on which several lists have the same values. */
+  public static boolean isSelected(String page, String selectTestId, Object optionValue) {
+    int start = page.indexOf("data-testid=\"" + selectTestId + "\"");
+    String options = page.substring(start, page.indexOf("</select>", start));
+    return Pattern.compile("<option value=\"" + optionValue + "\"[^>]*\\sselected=")
+        .matcher(options)
+        .find();
+  }
+
   public static String location(HttpResponse<String> response) {
     return response.headers().firstValue("Location").orElse("");
   }

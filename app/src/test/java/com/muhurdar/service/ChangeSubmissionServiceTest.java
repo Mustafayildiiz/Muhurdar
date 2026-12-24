@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.exception.FieldValidationError;
+import com.muhurdar.core.exception.InvalidFieldException;
 import com.muhurdar.core.exception.MissingFieldsException;
 import com.muhurdar.core.security.CurrentUser;
 import com.muhurdar.dto.ApprovalStepResponse;
@@ -69,17 +70,22 @@ class ChangeSubmissionServiceTest {
   private final ApprovalStepRepository approvalStepRepository = mock(ApprovalStepRepository.class);
   private final ChangeRevisionRepository revisionRepository = mock(ChangeRevisionRepository.class);
   private final ApprovalChainFactory chainFactory = mock(ApprovalChainFactory.class);
+  private final AccessRequestService accessRequestService = mock(AccessRequestService.class);
+  private final SodPolicy sodPolicy = mock(SodPolicy.class);
   private final AuditService auditService = mock(AuditService.class);
   private final ChangeSubmissionService service =
       new ChangeSubmissionService(
           currentUser,
           changeService,
+          accessRequestService,
           changeRepository,
           systemChangeRepository,
           accessRequestRepository,
           approvalStepRepository,
           revisionRepository,
           chainFactory,
+          new AccessDurationPolicy(new MutableClock(NOW)),
+          sodPolicy,
           new ChangeMapperImpl(),
           auditService,
           new MutableClock(NOW));
@@ -88,6 +94,9 @@ class ChangeSubmissionServiceTest {
   private final Change change = new Change();
   private final SystemChangeDetail detail = new SystemChangeDetail();
   private final TargetSystem system = new TargetSystem();
+  private final User target = user(2L, "Zeynep Arslan");
+  private final Permission permission = new Permission();
+  private final AccessRequestDetail accessRequest = new AccessRequestDetail();
   private final List<ApprovalStep> chain =
       List.of(step(1, Role.MANAGER, 20L), step(2, Role.SYSTEM_OWNER, 21L));
 
@@ -201,22 +210,10 @@ class ChangeSubmissionServiceTest {
   }
 
   @Test
+  @Tag("R8")
+  @Tag("R11")
   void accessRequestIsDecidedForItsTargetUser() {
-    User target = user(2L, "Zeynep Arslan");
-    Permission permission = new Permission();
-    permission.setId(30L);
-    permission.setCode("CRM.EXPORT");
-    permission.setSystem(system);
-    permission.setRiskLevel(RiskLevel.LOW);
-    AccessRequestDetail request = new AccessRequestDetail();
-    request.setTargetUser(target);
-    request.setPermission(permission);
-    request.setValidUntil(LocalDate.of(2027, 1, 20));
-    request.setReason("Ay sonu");
-    change.setType(ChangeType.ACCESS_REQUEST);
-    change.setPlannedAt(null);
-    when(accessRequestRepository.findById(ID)).thenReturn(Optional.of(request));
-    when(chainFactory.create(change, target, system)).thenReturn(chain);
+    requestAccessUntil(LocalDate.of(2027, 1, 20));
 
     service.submit(ID, VERSION);
 
@@ -229,6 +226,59 @@ class ChangeSubmissionServiceTest {
         () -> assertEquals("CRM.EXPORT", snapshot.get("permission")),
         () -> assertEquals("2027-01-20", snapshot.get("validUntil")),
         () -> assertEquals("Ay sonu", snapshot.get("reason")));
+  }
+
+  @Test
+  @Tag("R8")
+  void conflictingPermissionIsNotSubmitted() {
+    requestAccessUntil(LocalDate.of(2027, 1, 20));
+    when(sodPolicy.conflictOf(target, permission, NOW)).thenReturn(Optional.of(new Permission()));
+
+    assertRejected(ErrorCode.SOD_CONFLICT);
+  }
+
+  @ParameterizedTest
+  @Tag("R11")
+  @CsvSource({"MEDIUM, 90, 91", "HIGH, 30, 31"})
+  void tooLongPeriodIsNotSubmitted(RiskLevel riskLevel, int longest, int tooLong) {
+    change.setRiskLevel(riskLevel);
+    LocalDate today = LocalDate.of(2026, 12, 23);
+
+    requestAccessUntil(today.plusDays(tooLong));
+    assertRejected(ErrorCode.DURATION_LIMIT_EXCEEDED);
+
+    requestAccessUntil(today.plusDays(longest));
+    service.submit(ID, VERSION);
+    assertEquals(ChangeStatus.PENDING_APPROVAL, change.getStatus());
+  }
+
+  @Test
+  void draftThatHasBecomeUselessIsNotSubmitted() {
+    requestAccessUntil(LocalDate.of(2026, 12, 23));
+    InvalidFieldException over =
+        assertInstanceOf(InvalidFieldException.class, assertRejected(ErrorCode.VALIDATION_FAILED));
+    assertEquals(new FieldValidationError("validUntil", "NOT_IN_FUTURE"), over.getFieldError());
+
+    requestAccessUntil(LocalDate.of(2027, 1, 20));
+    target.setActive(false);
+    InvalidFieldException inactive =
+        assertInstanceOf(InvalidFieldException.class, assertRejected(ErrorCode.VALIDATION_FAILED));
+    assertEquals(new FieldValidationError("targetUserId", "NOT_FOUND"), inactive.getFieldError());
+  }
+
+  private void requestAccessUntil(LocalDate validUntil) {
+    permission.setId(30L);
+    permission.setCode("CRM.EXPORT");
+    permission.setSystem(system);
+    permission.setRiskLevel(RiskLevel.LOW);
+    accessRequest.setTargetUser(target);
+    accessRequest.setPermission(permission);
+    accessRequest.setValidUntil(validUntil);
+    accessRequest.setReason("Ay sonu");
+    change.setType(ChangeType.ACCESS_REQUEST);
+    change.setPlannedAt(null);
+    when(accessRequestRepository.findById(ID)).thenReturn(Optional.of(accessRequest));
+    when(chainFactory.create(change, target, system)).thenReturn(chain);
   }
 
   @Test

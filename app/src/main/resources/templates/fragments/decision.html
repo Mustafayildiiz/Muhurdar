@@ -9,7 +9,8 @@
           th:data-decision-version="${target.version}"
           th:data-decision-text="${target.nextRole != null}
               ? #{approvals.approve.next(${target.displayNo}, ${target.title}, #{${target.nextRole?.messageKey}})}
-              : #{approvals.approve.last(${target.displayNo}, ${target.title})}"
+              : (${target.grants} ? #{approvals.approve.last_grant(${target.displayNo}, ${target.title})}
+              : #{approvals.approve.last(${target.displayNo}, ${target.title})})"
           th:data-testid="${'btn-approve' + testIdSuffix}">
     <span th:if="${icons}" class="md-icon md-icon-check" aria-hidden="true"></span>
     <span th:text="#{approvals.approve}"></span>

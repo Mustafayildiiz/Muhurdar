@@ -64,7 +64,7 @@
           <select id="change-system" name="targetSystemId" class="form-select"
                   th:classappend="${error} ? 'is-invalid'" th:aria-invalid="${error} ? 'true'"
                   th:aria-describedby="${error} ? 'change-system-error'"
-                  required data-testid="select-target-system">
+                  data-risk-source required data-testid="select-target-system">
             <option value="" th:text="#{common.choose}"
                     th:attr="data-risk-hint=#{changes.form.risk_hint}"></option>
             <th:block th:each="system : ${systems}" th:switch="${system.riskLevel.name()}">
@@ -177,13 +177,13 @@
                   th:data-raised-hint="${raisedFloor == null ? null
                       : (raisedFloor.name() == 'HIGH' ? #messages.msg('changes.form.raised_hint.high')
                       : #messages.msg('changes.form.raised_hint.medium'))}"
-                  required data-testid="select-risk">
+                  data-risk-target required data-testid="select-risk">
             <option value="" th:text="#{common.choose}"></option>
             <th:block th:replace="~{fragments/risk :: options(${form.riskLevel})}"></th:block>
           </select>
           <p th:replace="~{fragments/forms :: error('change-risk', ${error})}"></p>
           <!--/* The script replaces the text with the one of the chosen system. */-->
-          <p id="change-risk-hint" class="form-text" aria-live="polite"
+          <p id="change-risk-hint" class="form-text" aria-live="polite" data-risk-hint-text
              th:text="#{changes.form.risk_hint}" data-testid="risk-floor-hint"></p>
         </div>
       </div>
@@ -205,6 +205,7 @@
       <p class="md-panel-text" th:text="#{changes.chain.text}"></p>
     </aside>
   </div>
+  <script th:src="@{/js/risk-floor.js}"></script>
   <script th:src="@{/js/change-form.js}"></script>
 </th:block>
 </body>

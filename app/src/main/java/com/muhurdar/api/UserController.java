@@ -5,6 +5,7 @@ import com.muhurdar.dto.LocaleUpdateRequest;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.ThemeUpdateRequest;
 import com.muhurdar.dto.UserCreateRequest;
+import com.muhurdar.dto.UserPermissionResponse;
 import com.muhurdar.dto.UserProfileResponse;
 import com.muhurdar.dto.UserRef;
 import com.muhurdar.dto.UserResponse;
@@ -13,6 +14,7 @@ import com.muhurdar.dto.UserUpdateRequest;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
 import com.muhurdar.service.UserAdminService;
+import com.muhurdar.service.UserPermissionService;
 import com.muhurdar.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,10 +40,15 @@ public class UserController {
 
   private final UserService userService;
   private final UserAdminService userAdminService;
+  private final UserPermissionService userPermissionService;
 
-  public UserController(UserService userService, UserAdminService userAdminService) {
+  public UserController(
+      UserService userService,
+      UserAdminService userAdminService,
+      UserPermissionService userPermissionService) {
     this.userService = userService;
     this.userAdminService = userAdminService;
+    this.userPermissionService = userPermissionService;
   }
 
   @GetMapping
@@ -73,6 +80,12 @@ public class UserController {
   public UserResponse changeRoles(
       @PathVariable Long id, @Valid @RequestBody UserRolesRequest body) {
     return userAdminService.changeRoles(id, body.roles());
+  }
+
+  @GetMapping("/{id}/permissions")
+  public List<UserPermissionResponse> permissions(
+      @PathVariable Long id, @RequestParam(defaultValue = "false") boolean active) {
+    return userPermissionService.list(id, active);
   }
 
   @GetMapping("/me")
