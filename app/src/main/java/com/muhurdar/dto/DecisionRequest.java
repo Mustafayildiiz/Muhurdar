@@ -1,6 +1,7 @@
 package com.muhurdar.dto;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -9,4 +10,6 @@ import jakarta.validation.constraints.Size;
  *
  * @param version version of the record the decision was made on
  */
-public record DecisionRequest(@NotNull Long version, @Size(max = 1000) String comment) {}
+public record DecisionRequest(
+    @NotNull Long version,
+    @Size(max = 1000) @Pattern(regexp = SystemChangeRequest.STORABLE) String comment) {}

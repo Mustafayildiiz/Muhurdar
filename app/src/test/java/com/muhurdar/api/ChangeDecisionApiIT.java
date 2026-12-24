@@ -104,6 +104,7 @@ class ChangeDecisionApiIT {
     assertRejected(404, "NOT_FOUND", approve(id, "emp2"));
     assertRejected(404, "NOT_FOUND", approve(id, "admin1"));
     assertRejected(400, "VALIDATION_FAILED", decide(id, "approve", "mgr1", "{}"));
+    assertRejected(400, "VALIDATION_FAILED", reject(id, "mgr1", "a\\u0000b"));
     assertUndecided(id);
   }
 
