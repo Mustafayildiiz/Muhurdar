@@ -33,13 +33,14 @@ public interface ApprovalStepRepository extends JpaRepository<ApprovalStep, Long
           + " where d.fromUser = s.approver and d.toUser.id = :userId and d.role = s.requiredRole"
           + " and d.startsAt <= :now and d.endsAt > :now))";
 
-  /** The longest waiting step first: a pending record changes only when a step is decided. */
+  /** The longest waiting step first: since the step before it was decided, or the submission. */
   @Query(
       value =
           "select s from ApprovalStep s join fetch s.change c join fetch c.requester"
               + " join fetch s.approver"
               + DECIDABLE
-              + " order by c.updatedAt, c.id",
+              + " order by coalesce((select max(p.decidedAt) from ApprovalStep p where p.change = c"
+              + " and p.revision = s.revision and p.stepOrder < s.stepOrder), s.createdAt), c.id",
       countQuery = "select count(s) from ApprovalStep s join s.change c" + DECIDABLE)
   Page<ApprovalStep> findDecidable(
       @Param("userId") Long userId,
@@ -53,8 +54,7 @@ public interface ApprovalStepRepository extends JpaRepository<ApprovalStep, Long
       @Param("roles") Collection<Role> roles,
       @Param("now") Instant now);
 
-  List<ApprovalStep> findByChangeIdInAndDecisionOrderByStepOrderAsc(
-      Collection<Long> changeIds, Decision decision);
+  List<ApprovalStep> findByChangeIdInOrderByStepOrderAsc(Collection<Long> changeIds);
 
   List<ApprovalStep> findByChangeIdAndRevisionOrderByStepOrderAsc(Long changeId, int revision);
 

@@ -5,6 +5,7 @@ import com.muhurdar.dto.ChangeFilter;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.RiskRaiseRequest;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.dto.VersionRequest;
 import com.muhurdar.model.ChangeStatus;
@@ -13,6 +14,7 @@ import com.muhurdar.model.RiskLevel;
 import com.muhurdar.service.ChangeDecisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
+import com.muhurdar.service.RiskRaiseService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
@@ -38,14 +40,17 @@ public class ChangeController {
   private final ChangeService changeService;
   private final ChangeSubmissionService submissionService;
   private final ChangeDecisionService decisionService;
+  private final RiskRaiseService riskRaiseService;
 
   public ChangeController(
       ChangeService changeService,
       ChangeSubmissionService submissionService,
-      ChangeDecisionService decisionService) {
+      ChangeDecisionService decisionService,
+      RiskRaiseService riskRaiseService) {
     this.changeService = changeService;
     this.submissionService = submissionService;
     this.decisionService = decisionService;
+    this.riskRaiseService = riskRaiseService;
   }
 
   @GetMapping
@@ -91,5 +96,10 @@ public class ChangeController {
   @PostMapping("/{id}/reject")
   public ChangeDetail reject(@PathVariable Long id, @Valid @RequestBody DecisionRequest body) {
     return decisionService.reject(id, body);
+  }
+
+  @PostMapping("/{id}/raise-risk")
+  public ChangeDetail raiseRisk(@PathVariable Long id, @Valid @RequestBody RiskRaiseRequest body) {
+    return riskRaiseService.raise(id, body);
   }
 }

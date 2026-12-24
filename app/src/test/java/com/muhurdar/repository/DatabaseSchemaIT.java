@@ -98,6 +98,22 @@ class DatabaseSchemaIT {
   }
 
   @Test
+  void riskFloorBelowTheRaisedOneIsRejected() {
+    Long requester = saveUser().getId();
+    String insert =
+        "INSERT INTO changes (type, title, risk_level, risk_floor, raised_risk_floor, status,"
+            + " requester_id) VALUES ('SYSTEM_CHANGE', 'Raised risk', 'HIGH', 'MEDIUM', ?,"
+            + " 'DRAFT', ?)";
+
+    assertEquals(1, jdbcTemplate.update(insert, "MEDIUM", requester));
+    for (String invalid : List.of("HIGH", "EXTREME")) {
+      assertThrows(
+          DataIntegrityViolationException.class,
+          () -> jdbcTemplate.update(insert, invalid, requester));
+    }
+  }
+
+  @Test
   void delegationLongerThanThirtyDaysIsRejected() {
     User from = saveUser();
     User to = saveUser();

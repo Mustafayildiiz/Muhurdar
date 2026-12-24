@@ -71,6 +71,7 @@ class RoleMatrixIT {
     "GET, /api/changes, " + ALL,
     "GET, /api/changes/1, " + ALL,
     "POST, /api/changes/1/approve, " + ALL,
+    "POST, /api/changes/1/raise-risk, " + ALL,
     "POST, /api/access-revocations, " + ALL,
     "POST, /api/changes, " + CREATORS,
     "POST, /api/access-requests, " + CREATORS,

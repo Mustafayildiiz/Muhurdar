@@ -51,15 +51,49 @@ class ApprovalChainFactory {
               .resolve(role, subject, system, excluded)
               .orElseThrow(() -> new BusinessException(ErrorCode.APPROVER_NOT_FOUND));
       excluded.add(approver.getId());
-      ApprovalStep step = new ApprovalStep();
-      step.setChange(change);
-      step.setRevision(change.getRevision());
-      step.setStepOrder(steps.size() + 1);
-      step.setRequiredRole(role);
-      step.setApprover(approver);
-      step.setCreatedAt(now);
-      steps.add(step);
+      steps.add(step(change, steps.size() + 1, role, approver, now));
     }
     return steps;
+  }
+
+  /**
+   * Builds the step that a risk raised to HIGH adds to the end of a running chain, without storing
+   * it. Nobody who has decided in the chain or still can decides again (R1, R9).
+   *
+   * @param chain the steps of the present revision
+   * @param raisedBy who raises the risk and goes on to decide the present step, maybe as a delegate
+   * @throws BusinessException {@code APPROVER_NOT_FOUND} when nobody is suitable
+   */
+  ApprovalStep securityStep(Change change, User subject, List<ApprovalStep> chain, User raisedBy) {
+    Set<Long> excluded = new HashSet<>();
+    excluded.add(change.getRequester().getId());
+    excluded.add(subject.getId());
+    excluded.add(raisedBy.getId());
+    for (ApprovalStep step : chain) {
+      excluded.add(step.getApprover().getId());
+      if (step.getActedBy() != null) {
+        excluded.add(step.getActedBy().getId());
+      }
+    }
+    User approver =
+        approverResolver
+            .leastLoaded(Role.SECURITY, excluded)
+            .orElseThrow(() -> new BusinessException(ErrorCode.APPROVER_NOT_FOUND));
+    int order = chain.stream().mapToInt(ApprovalStep::getStepOrder).max().orElse(0) + 1;
+    ApprovalStep step = step(change, order, Role.SECURITY, approver, clock.instant());
+    step.setAddedByRiskRaise(true);
+    return step;
+  }
+
+  private static ApprovalStep step(
+      Change change, int order, Role role, User approver, Instant now) {
+    ApprovalStep step = new ApprovalStep();
+    step.setChange(change);
+    step.setRevision(change.getRevision());
+    step.setStepOrder(order);
+    step.setRequiredRole(role);
+    step.setApprover(approver);
+    step.setCreatedAt(now);
+    return step;
   }
 }

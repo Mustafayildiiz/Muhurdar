@@ -20,11 +20,14 @@ import com.muhurdar.repository.ApprovalStepRepository;
 import com.muhurdar.repository.ChangeRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +50,7 @@ public class ChangeDecisionService {
   private final ApprovalStepRepository stepRepository;
   private final ChangeMapper mapper;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public ChangeDecisionService(
@@ -57,6 +61,7 @@ public class ChangeDecisionService {
       ApprovalStepRepository stepRepository,
       ChangeMapper mapper,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
@@ -65,17 +70,28 @@ public class ChangeDecisionService {
     this.stepRepository = stepRepository;
     this.mapper = mapper;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
-  /** A record whose turn it is for the user, with the open steps after the present one. */
-  private record Opened(
-      Change change, ApprovalStep step, boolean asDelegate, User user, List<ApprovalStep> later) {}
+  /**
+   * A record whose turn it is for the user.
+   *
+   * @param chain all steps of the present revision
+   * @param later the open steps after the present one
+   */
+  record Opened(
+      Change change,
+      ApprovalStep step,
+      boolean asDelegate,
+      User user,
+      List<ApprovalStep> chain,
+      List<ApprovalStep> later) {}
 
   /** Approves the present step; the last approval approves the record. */
   @Transactional
   public ChangeDetail approve(Long id, DecisionRequest request) {
-    Opened opened = open(id, request);
+    Opened opened = open(id, request.version());
     Change change = opened.change();
     Instant now = clock.instant();
     decide(opened, Decision.APPROVED, ChangeService.textOf(request.comment()), now);
@@ -102,42 +118,55 @@ public class ChangeDecisionService {
   /** Rejects the present step: the record becomes the draft of a new revision. */
   @Transactional
   public ChangeDetail reject(Long id, DecisionRequest request) {
-    Opened opened = open(id, request);
+    Opened opened = open(id, request.version());
     String comment = ChangeService.textOf(request.comment());
     if (comment == null) {
       throw new BusinessException(ErrorCode.REJECT_COMMENT_REQUIRED);
     }
-    Change change = opened.change();
     Instant now = clock.instant();
     decide(opened, Decision.REJECTED, comment, now);
-    for (ApprovalStep step : opened.later()) {
+    Map<String, Object> rejected = decisionValues(opened);
+    rejected.put("comment", comment);
+    auditService.record(
+        AuditAction.STEP_REJECTED, STEP_ENTITY_TYPE, opened.step().getId(), null, rejected);
+    returnToDraft(opened.change(), opened.later(), ChangeReturnedToDraftEvent.Reason.REJECTED, now);
+    return changeService.detail(id);
+  }
+
+  /**
+   * Makes a record the draft of a new revision, for which none of the present steps counts (R4).
+   *
+   * @param open the steps nobody will decide any more
+   */
+  void returnToDraft(
+      Change change,
+      List<ApprovalStep> open,
+      ChangeReturnedToDraftEvent.Reason reason,
+      Instant now) {
+    for (ApprovalStep step : open) {
       step.setDecision(Decision.VOID);
       step.setDecidedAt(now);
     }
     change.setRevision(change.getRevision() + 1);
     change.setStatus(ChangeStatus.DRAFT);
     store(change, now);
-    Map<String, Object> rejected = decisionValues(opened);
-    rejected.put("comment", comment);
-    auditService.record(
-        AuditAction.STEP_REJECTED, STEP_ENTITY_TYPE, opened.step().getId(), null, rejected);
-    if (!opened.later().isEmpty()) {
+    Long id = change.getId();
+    if (!open.isEmpty()) {
       // One event for several steps, so it names them in its value and not as its entity.
       auditService.record(
           AuditAction.STEPS_VOIDED,
           STEP_ENTITY_TYPE,
           null,
           null,
-          Map.of(
-              CHANGE_ID, id, "stepIds", opened.later().stream().map(ApprovalStep::getId).toList()));
+          Map.of(CHANGE_ID, id, "stepIds", open.stream().map(ApprovalStep::getId).toList()));
     }
     auditService.record(
         AuditAction.CHANGE_RETURNED_TO_DRAFT,
         ChangeService.ENTITY_TYPE,
         id,
         null,
-        Map.of("reason", "REJECTED", "newRevision", change.getRevision()));
-    return changeService.detail(id);
+        Map.of("reason", reason.name(), "newRevision", change.getRevision()));
+    eventPublisher.publishEvent(new ChangeReturnedToDraftEvent(id, reason));
   }
 
   /** The steps that wait for the user, also on behalf of others; the longest waiting one first. */
@@ -150,18 +179,21 @@ public class ChangeDecisionService {
     Page<ApprovalStep> steps =
         stepRepository.findDecidable(
             user.getId(), rolesOf(user), clock.instant(), PageRequest.of(number, size));
-    Map<Long, List<ApprovalStep>> openSteps =
+    Map<Long, List<ApprovalStep>> allSteps =
         stepRepository
-            .findByChangeIdInAndDecisionOrderByStepOrderAsc(
-                steps.map(step -> step.getChange().getId()).toList(), Decision.PENDING)
+            .findByChangeIdInOrderByStepOrderAsc(
+                steps.map(step -> step.getChange().getId()).toList())
             .stream()
             .collect(Collectors.groupingBy(step -> step.getChange().getId()));
-    // A step decided since the first query is no longer among the open ones.
     return PageResponse.from(
         steps.map(
             step ->
                 toPending(
-                    step, openSteps.getOrDefault(step.getChange().getId(), List.of()), user)));
+                    step,
+                    allSteps.getOrDefault(step.getChange().getId(), List.of()).stream()
+                        .filter(other -> other.getRevision() == step.getRevision())
+                        .toList(),
+                    user)));
   }
 
   /** How many steps wait for the user. */
@@ -171,11 +203,16 @@ public class ChangeDecisionService {
     return stepRepository.countDecidable(user.getId(), rolesOf(user), clock.instant());
   }
 
-  private Opened open(Long id, DecisionRequest request) {
+  /**
+   * Locks a record for an action of the approver whose turn it is.
+   *
+   * @throws BusinessException with the code of the rule that keeps the user from it
+   */
+  Opened open(Long id, Long version) {
     User user = currentUser.require();
     Change change = changeService.lockVisible(id, user);
     // Before the state: whoever decides second must hear that the record has changed (docs/02).
-    ChangeService.requireVersion(change, request.version());
+    ChangeService.requireVersion(change, version);
     List<ApprovalStep> steps =
         stepRepository.findByChangeIdAndRevisionOrderByStepOrderAsc(id, change.getRevision());
     DecisionPolicy.Turn turn = decisionPolicy.require(change, steps, user);
@@ -183,7 +220,7 @@ public class ChangeDecisionService {
         steps.stream()
             .filter(step -> step.getDecision() == Decision.PENDING && step != turn.step())
             .toList();
-    return new Opened(change, turn.step(), turn.asDelegate(), user, later);
+    return new Opened(change, turn.step(), turn.asDelegate(), user, steps, later);
   }
 
   private static void decide(Opened opened, Decision decision, String comment, Instant now) {
@@ -191,11 +228,18 @@ public class ChangeDecisionService {
     step.setDecision(decision);
     step.setActedBy(opened.user());
     step.setActedAsDelegate(opened.asDelegate());
-    step.setComment(comment);
+    addComment(step, comment);
     step.setDecidedAt(now);
   }
 
-  private void store(Change change, Instant now) {
+  /** Keeps what the step already says: raising the risk may have left a comment on it. */
+  static void addComment(ApprovalStep step, String comment) {
+    if (comment != null) {
+      step.setComment(step.getComment() == null ? comment : step.getComment() + "\n" + comment);
+    }
+  }
+
+  void store(Change change, Instant now) {
     // Also raises the version of the record when only a step has changed.
     change.setUpdatedAt(now);
     changeRepository.saveAndFlush(change);
@@ -209,15 +253,28 @@ public class ChangeDecisionService {
     return values;
   }
 
-  private PendingApproval toPending(ApprovalStep step, List<ApprovalStep> openSteps, User user) {
+  /**
+   * @param chain the steps of the revision
+   */
+  private PendingApproval toPending(ApprovalStep step, List<ApprovalStep> chain, User user) {
     User approver = step.getApprover();
+    // Like the order of the inbox query: raising the risk also updates a record.
+    Instant waitingSince =
+        chain.stream()
+            .filter(other -> other.getStepOrder() < step.getStepOrder())
+            .map(ApprovalStep::getDecidedAt)
+            .filter(Objects::nonNull)
+            .max(Comparator.naturalOrder())
+            .orElse(step.getCreatedAt());
     return new PendingApproval(
         mapper.toSummary(step.getChange()),
         mapper.toResponse(step),
         approver.getId().equals(user.getId()) ? null : mapper.toRef(approver),
         step.getChange().getVersion(),
-        openSteps.stream()
+        mapper.toIstanbulTime(waitingSince),
+        chain.stream()
             .filter(other -> other.getStepOrder() > step.getStepOrder())
+            .filter(other -> other.getDecision() == Decision.PENDING)
             .map(ApprovalStep::getRequiredRole)
             .findFirst()
             .orElse(null));
