@@ -74,7 +74,7 @@ class ChangeSubmitApiIT {
     assertAll(
         () -> assertEquals("PENDING_APPROVAL", submitted.get("status").asString()),
         () -> assertEquals(versionOf(id), submitted.get("version").asLong()),
-        () -> assertEquals("[]", submitted.get("allowedActions").toString()),
+        () -> assertEquals("[\"CANCEL\"]", submitted.get("allowedActions").toString()),
         () -> assertEquals(1, first.get("stepOrder").asInt()),
         () -> assertEquals("MANAGER", first.get("requiredRole").asString()),
         () -> assertEquals("PENDING", first.get("decision").asString()),

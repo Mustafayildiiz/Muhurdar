@@ -1,10 +1,14 @@
 package com.muhurdar.api;
 
+import com.muhurdar.dto.CancelRequest;
 import com.muhurdar.dto.ChangeDetail;
 import com.muhurdar.dto.ChangeFilter;
+import com.muhurdar.dto.ChangeRevisionResponse;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.ResultRequest;
+import com.muhurdar.dto.RevisionDifference;
 import com.muhurdar.dto.RiskRaiseRequest;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.dto.VersionRequest;
@@ -12,12 +16,15 @@ import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.RiskLevel;
 import com.muhurdar.service.ChangeDecisionService;
+import com.muhurdar.service.ChangeLifecycleService;
+import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
 import com.muhurdar.service.RiskRaiseService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Record REST endpoints: list, detail, the draft of a system change and its approval. */
+/** Record REST endpoints: list, detail, revisions and every step from the draft to the end. */
 @RestController
 @RequestMapping(ChangeController.PATH)
 public class ChangeController {
@@ -41,16 +48,22 @@ public class ChangeController {
   private final ChangeSubmissionService submissionService;
   private final ChangeDecisionService decisionService;
   private final RiskRaiseService riskRaiseService;
+  private final ChangeLifecycleService lifecycleService;
+  private final ChangeRevisionService revisionService;
 
   public ChangeController(
       ChangeService changeService,
       ChangeSubmissionService submissionService,
       ChangeDecisionService decisionService,
-      RiskRaiseService riskRaiseService) {
+      RiskRaiseService riskRaiseService,
+      ChangeLifecycleService lifecycleService,
+      ChangeRevisionService revisionService) {
     this.changeService = changeService;
     this.submissionService = submissionService;
     this.decisionService = decisionService;
     this.riskRaiseService = riskRaiseService;
+    this.lifecycleService = lifecycleService;
+    this.revisionService = revisionService;
   }
 
   @GetMapping
@@ -101,5 +114,36 @@ public class ChangeController {
   @PostMapping("/{id}/raise-risk")
   public ChangeDetail raiseRisk(@PathVariable Long id, @Valid @RequestBody RiskRaiseRequest body) {
     return riskRaiseService.raise(id, body);
+  }
+
+  @PostMapping("/{id}/cancel")
+  public ChangeDetail cancel(@PathVariable Long id, @Valid @RequestBody CancelRequest body) {
+    return lifecycleService.cancel(id, body);
+  }
+
+  @PostMapping("/{id}/start")
+  public ChangeDetail start(@PathVariable Long id, @Valid @RequestBody VersionRequest body) {
+    return lifecycleService.start(id, body.version());
+  }
+
+  @PostMapping("/{id}/result")
+  public ChangeDetail result(@PathVariable Long id, @Valid @RequestBody ResultRequest body) {
+    return lifecycleService.recordResult(id, body);
+  }
+
+  @PostMapping("/{id}/close")
+  public ChangeDetail close(@PathVariable Long id, @Valid @RequestBody VersionRequest body) {
+    return lifecycleService.close(id, body.version());
+  }
+
+  @GetMapping("/{id}/revisions")
+  public List<ChangeRevisionResponse> revisions(@PathVariable Long id) {
+    return revisionService.list(id);
+  }
+
+  @GetMapping("/{id}/revisions/diff")
+  public List<RevisionDifference> diff(
+      @PathVariable Long id, @RequestParam int from, @RequestParam int to) {
+    return revisionService.diff(id, from, to);
   }
 }

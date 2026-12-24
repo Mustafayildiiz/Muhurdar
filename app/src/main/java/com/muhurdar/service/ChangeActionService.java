@@ -3,7 +3,6 @@ package com.muhurdar.service;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Change;
-import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.RiskLevel;
 import com.muhurdar.model.User;
@@ -23,12 +22,8 @@ public class ChangeActionService {
 
   List<ChangeAction> allowedActions(Change change, List<ApprovalStep> steps, User user) {
     List<ChangeAction> actions = new ArrayList<>();
-    if (isRequester(change, user) && change.getStatus() == ChangeStatus.DRAFT) {
-      if (change.getType() == ChangeType.SYSTEM_CHANGE) {
-        actions.add(ChangeAction.EDIT);
-      }
-      // Also for an incomplete draft: submitting it tells what is missing.
-      actions.add(ChangeAction.SUBMIT);
+    if (isRequester(change, user)) {
+      actions.addAll(ofRequester(change));
     }
     if (decisionPolicy.turnOf(change, steps, user).isAllowed()) {
       actions.add(ChangeAction.APPROVE);
@@ -38,6 +33,25 @@ public class ChangeActionService {
       }
     }
     return List.copyOf(actions);
+  }
+
+  private static List<ChangeAction> ofRequester(Change change) {
+    boolean systemChange = change.getType() == ChangeType.SYSTEM_CHANGE;
+    return switch (change.getStatus()) {
+      // Submitting is also offered for an incomplete draft: it tells what is missing.
+      case DRAFT ->
+          systemChange
+              ? List.of(ChangeAction.EDIT, ChangeAction.SUBMIT, ChangeAction.CANCEL)
+              : List.of(ChangeAction.SUBMIT, ChangeAction.CANCEL);
+      case PENDING_APPROVAL -> List.of(ChangeAction.CANCEL);
+      case APPROVED ->
+          systemChange
+              ? List.of(ChangeAction.EDIT, ChangeAction.CANCEL, ChangeAction.START)
+              : List.of(ChangeAction.CANCEL);
+      case IN_PROGRESS -> List.of(ChangeAction.RECORD_RESULT);
+      case IMPLEMENTED -> List.of(ChangeAction.CLOSE);
+      case CLOSED, CANCELLED -> List.of();
+    };
   }
 
   boolean isRequester(Change change, User user) {

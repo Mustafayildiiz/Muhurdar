@@ -39,6 +39,7 @@ public class RiskRaiseService {
   private final CurrentUser currentUser;
   private final ChangeService changeService;
   private final ChangeDecisionService decisionService;
+  private final ChangeTransitions transitions;
   private final ApprovalChainFactory chainFactory;
   private final AccessRequestDetailRepository accessRequestRepository;
   private final ApprovalStepRepository stepRepository;
@@ -49,6 +50,7 @@ public class RiskRaiseService {
       CurrentUser currentUser,
       ChangeService changeService,
       ChangeDecisionService decisionService,
+      ChangeTransitions transitions,
       ApprovalChainFactory chainFactory,
       AccessRequestDetailRepository accessRequestRepository,
       ApprovalStepRepository stepRepository,
@@ -57,6 +59,7 @@ public class RiskRaiseService {
     this.currentUser = currentUser;
     this.changeService = changeService;
     this.decisionService = decisionService;
+    this.transitions = transitions;
     this.chainFactory = chainFactory;
     this.accessRequestRepository = accessRequestRepository;
     this.stepRepository = stepRepository;
@@ -99,23 +102,19 @@ public class RiskRaiseService {
     if (returnsToDraft) {
       List<ApprovalStep> open = new ArrayList<>(List.of(opened.step()));
       open.addAll(opened.later());
-      decisionService.returnToDraft(
+      transitions.returnToDraft(
           change, open, ChangeReturnedToDraftEvent.Reason.RISK_RAISED_DURATION, now);
     } else {
-      decisionService.store(change, now);
+      transitions.store(change, now);
     }
     if (added != null) {
       stepRepository.saveAndFlush(added);
       Map<String, Object> step = new LinkedHashMap<>();
-      step.put("changeId", id);
+      step.put(ChangeTransitions.CHANGE_ID, id);
       step.put("stepOrder", added.getStepOrder());
       step.put("approverId", added.getApprover().getId());
       auditService.record(
-          AuditAction.STEP_ADDED,
-          ChangeDecisionService.STEP_ENTITY_TYPE,
-          added.getId(),
-          null,
-          step);
+          AuditAction.STEP_ADDED, ChangeTransitions.STEP_ENTITY_TYPE, added.getId(), null, step);
     }
     return changeService.detail(id);
   }

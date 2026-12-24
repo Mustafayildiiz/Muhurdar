@@ -103,7 +103,9 @@ class ChangeApiIT {
                 created.get("systemChange")),
         () -> assertTrue(created.get("accessRequest").isNull()),
         () -> assertEquals("[]", created.get("approvalSteps").toString()),
-        () -> assertEquals("[\"EDIT\",\"SUBMIT\"]", created.get("allowedActions").toString()),
+        () ->
+            assertEquals(
+                "[\"EDIT\",\"SUBMIT\",\"CANCEL\"]", created.get("allowedActions").toString()),
         () -> assertEquals("[]", created.get("planWarnings").toString()));
     assertEquals(1, count("changes"), "stored once");
     JsonNode stored = JSON.readTree(get(CHANGES + "/" + id, "emp1").body());

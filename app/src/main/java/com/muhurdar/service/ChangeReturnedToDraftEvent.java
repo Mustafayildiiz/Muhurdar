@@ -9,6 +9,7 @@ public record ChangeReturnedToDraftEvent(Long changeId, Reason reason) {
   /** The reasons of docs/13-audit-events.md. */
   public enum Reason {
     REJECTED,
+    EDITED_AFTER_APPROVAL,
     RISK_RAISED_DURATION
   }
 }

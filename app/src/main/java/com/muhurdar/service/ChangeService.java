@@ -73,6 +73,7 @@ public class ChangeService {
   private final ApprovalStepRepository approvalStepRepository;
   private final TargetSystemRepository systemRepository;
   private final ChangeActionService actionService;
+  private final ChangeTransitions transitions;
   private final ChangeMapper mapper;
   private final AuditService auditService;
   private final Clock clock;
@@ -85,6 +86,7 @@ public class ChangeService {
       ApprovalStepRepository approvalStepRepository,
       TargetSystemRepository systemRepository,
       ChangeActionService actionService,
+      ChangeTransitions transitions,
       ChangeMapper mapper,
       AuditService auditService,
       Clock clock) {
@@ -95,6 +97,7 @@ public class ChangeService {
     this.approvalStepRepository = approvalStepRepository;
     this.systemRepository = systemRepository;
     this.actionService = actionService;
+    this.transitions = transitions;
     this.mapper = mapper;
     this.auditService = auditService;
     this.clock = clock;
@@ -181,7 +184,10 @@ public class ChangeService {
     return toDetail(change, detail, requester);
   }
 
-  /** Replaces the content of a system change draft; only its requester may do that. */
+  /**
+   * Replaces the content of a system change; only its requester may do that. An approved record
+   * becomes the draft of a new revision (R4), unless its content stays the same.
+   */
   @Transactional
   public ChangeDetail updateSystemChange(Long id, SystemChangeRequest request) {
     User user = currentUser.require();
@@ -189,7 +195,9 @@ public class ChangeService {
     if (change.getStatus() == ChangeStatus.PENDING_APPROVAL) {
       throw new BusinessException(ErrorCode.PENDING_EDIT_FORBIDDEN);
     }
-    if (change.getStatus() != ChangeStatus.DRAFT || change.getType() != ChangeType.SYSTEM_CHANGE) {
+    boolean approved = change.getStatus() == ChangeStatus.APPROVED;
+    if ((change.getStatus() != ChangeStatus.DRAFT && !approved)
+        || change.getType() != ChangeType.SYSTEM_CHANGE) {
       throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
     }
     requireVersion(change, request.version());
@@ -200,21 +208,31 @@ public class ChangeService {
     apply(request, change, detail, now);
     AuditDiff diff = AuditDiffHelper.diff(before, snapshot(change, detail));
     if (!diff.newValue().isEmpty()) {
-      // Also raises the version when only the detail row changed.
-      change.setUpdatedAt(now);
-      changeRepository.saveAndFlush(change);
       Map<String, Object> changed = new LinkedHashMap<>(diff.newValue());
-      changed.put("revision", change.getRevision());
+      changed.put("revision", approved ? change.getRevision() + 1 : change.getRevision());
       auditService.record(AuditAction.CHANGE_UPDATED, ENTITY_TYPE, id, diff.oldValue(), changed);
+      if (approved) {
+        transitions.returnToDraft(
+            change, List.of(), ChangeReturnedToDraftEvent.Reason.EDITED_AFTER_APPROVAL, now);
+      } else {
+        transitions.store(change, now);
+      }
     }
     return toDetail(change, detail, user);
   }
 
   /** Locks a record for an action that only its requester may take. */
   Change lockForRequester(Long id, User user) {
+    return lockForRequester(id, user, ErrorCode.ACCESS_DENIED);
+  }
+
+  /**
+   * @param refusal the answer for others who see the record
+   */
+  Change lockForRequester(Long id, User user, ErrorCode refusal) {
     Change change = lockVisible(id, user);
     if (!actionService.isRequester(change, user)) {
-      throw new BusinessException(ErrorCode.ACCESS_DENIED);
+      throw new BusinessException(refusal);
     }
     return change;
   }

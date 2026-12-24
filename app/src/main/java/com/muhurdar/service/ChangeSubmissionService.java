@@ -128,11 +128,14 @@ public class ChangeSubmissionService {
     return submit(draft.id(), draft.version());
   }
 
-  /** Saves a draft and submits it; when that fails, the draft stays as it was. */
+  /**
+   * Saves a record and submits it; when that fails, the record stays as it was. An approved record
+   * whose content stays the same keeps its approvals, so there is nothing to submit.
+   */
   @Transactional
   public ChangeDetail updateAndSubmit(Long id, SystemChangeRequest request) {
-    ChangeDetail draft = changeService.updateSystemChange(id, request);
-    return submit(id, draft.version());
+    ChangeDetail saved = changeService.updateSystemChange(id, request);
+    return saved.status() == ChangeStatus.APPROVED ? saved : submit(id, saved.version());
   }
 
   /**

@@ -5,6 +5,7 @@ import com.muhurdar.dto.AccessRequestResponse;
 import com.muhurdar.dto.ApprovalStepResponse;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.ChangeRevisionResponse;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.PermissionRef;
 import com.muhurdar.dto.SystemChangeResponse;
@@ -13,6 +14,7 @@ import com.muhurdar.dto.UserRef;
 import com.muhurdar.model.AccessRequestDetail;
 import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Change;
+import com.muhurdar.model.ChangeRevision;
 import com.muhurdar.model.Permission;
 import com.muhurdar.model.SystemChangeDetail;
 import com.muhurdar.model.TargetSystem;
@@ -50,6 +52,8 @@ public interface ChangeMapper {
       List<String> planWarnings);
 
   ApprovalStepResponse toResponse(ApprovalStep step);
+
+  ChangeRevisionResponse toResponse(ChangeRevision revision);
 
   SystemChangeResponse toResponse(SystemChangeDetail detail);
 

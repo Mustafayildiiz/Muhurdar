@@ -72,6 +72,8 @@ class RiskRaiseServiceTest {
   private final AuditService auditService = mock(AuditService.class);
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final MutableClock clock = new MutableClock(NOW);
+  private final ChangeTransitions transitions =
+      new ChangeTransitions(changeRepository, auditService, eventPublisher);
   private final RiskRaiseService service =
       new RiskRaiseService(
           currentUser,
@@ -80,12 +82,12 @@ class RiskRaiseServiceTest {
               currentUser,
               changeService,
               new DecisionPolicy(mock(DelegationResolver.class), accessRequestRepository),
-              changeRepository,
+              transitions,
               stepRepository,
               new ChangeMapperImpl(),
               auditService,
-              eventPublisher,
               clock),
+          transitions,
           new ApprovalChainFactory(new ApproverResolver(userRepository), clock),
           accessRequestRepository,
           stepRepository,

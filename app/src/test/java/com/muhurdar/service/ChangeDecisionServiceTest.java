@@ -69,11 +69,10 @@ class ChangeDecisionServiceTest {
           currentUser,
           changeService,
           new DecisionPolicy(delegationResolver, mock(AccessRequestDetailRepository.class)),
-          changeRepository,
+          new ChangeTransitions(changeRepository, auditService, eventPublisher),
           stepRepository,
           new ChangeMapperImpl(),
           auditService,
-          eventPublisher,
           new MutableClock(NOW));
 
   private final User requester = user(1L, Role.EMPLOYEE);
