@@ -164,6 +164,10 @@ public class ChangeService {
         .orElseThrow(ChangeService::notFound);
   }
 
+  boolean isVisible(Long id, User user) {
+    return changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)));
+  }
+
   /** Creates the draft of a system change. */
   @Transactional
   public ChangeDetail createSystemChange(SystemChangeRequest request) {
@@ -283,7 +287,7 @@ public class ChangeService {
   /** Locks a record, or fails with {@code NOT_FOUND} like {@link #requireVisible}. */
   Change lockVisible(Long id, User user) {
     // Checked before the entity is loaded, so that the locking query below reads the newest row.
-    if (!changeRepository.exists(visibleTo(user).and(ChangeSpecifications.hasId(id)))) {
+    if (!isVisible(id, user)) {
       throw notFound();
     }
     return changeRepository.findByIdForUpdate(id).orElseThrow(ChangeService::notFound);

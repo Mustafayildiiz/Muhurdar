@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
@@ -49,6 +50,7 @@ class PermissionGranter {
   private final SodPolicy sodPolicy;
   private final ChangeTransitions transitions;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final MessageSource messageSource;
 
   PermissionGranter(
@@ -59,6 +61,7 @@ class PermissionGranter {
       SodPolicy sodPolicy,
       ChangeTransitions transitions,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       MessageSource messageSource) {
     this.accessRequestRepository = accessRequestRepository;
     this.userRepository = userRepository;
@@ -67,6 +70,7 @@ class PermissionGranter {
     this.sodPolicy = sodPolicy;
     this.transitions = transitions;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.messageSource = messageSource;
   }
 
@@ -118,6 +122,7 @@ class PermissionGranter {
     auditService.recordSystem(
         AuditAction.PERMISSION_GRANTED, ENTITY_TYPE, granted.getId(), null, event);
     close(change, Outcome.SUCCESS, GRANTED, permission, now);
+    eventPublisher.publishEvent(new PermissionGrantedEvent(granted.getId()));
   }
 
   /** Implemented and closed at once: nobody has to record the result of an access request. */

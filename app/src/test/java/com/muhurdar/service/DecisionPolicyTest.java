@@ -234,6 +234,27 @@ class DecisionPolicyTest {
     step.setActedBy(by);
   }
 
+  @Test
+  @Tag("R1")
+  @Tag("R9")
+  void onlyDelegatesWhoCouldDecideStandIn() {
+    User inactive = user(5L, Role.MANAGER);
+    inactive.setActive(false);
+    User withoutTheRole = user(6L, Role.EMPLOYEE);
+    User targetUser = user(7L, Role.MANAGER);
+    User hasDecided = user(8L, Role.MANAGER);
+    ApprovalStep open = steps.getFirst();
+    steps.getLast().setActedBy(hasDecided);
+    AccessRequestDetail request = new AccessRequestDetail();
+    request.setTargetUser(targetUser);
+    when(accessRequestRepository.findById(ID)).thenReturn(Optional.of(request));
+    when(delegationRepository.findActiveDelegates(2L, Role.MANAGER, NOW))
+        .thenReturn(
+            List.of(requester, otherManager, inactive, withoutTheRole, targetUser, hasDecided));
+
+    assertEquals(List.of(otherManager), policy.delegatesFor(change, open, steps));
+  }
+
   private static ApprovalStep step(int revision, int order, Role role, User approver) {
     ApprovalStep step = new ApprovalStep();
     step.setRevision(revision);

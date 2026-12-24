@@ -58,6 +58,7 @@ class PermissionGranterTest {
   private final SodPolicy sodPolicy = mock(SodPolicy.class);
   private final ChangeRepository changeRepository = mock(ChangeRepository.class);
   private final AuditService auditService = mock(AuditService.class);
+  private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
   private final PermissionGranter granter =
       new PermissionGranter(
           accessRequestRepository,
@@ -65,9 +66,9 @@ class PermissionGranterTest {
           userPermissionRepository,
           new AccessDurationPolicy(new MutableClock(NOW)),
           sodPolicy,
-          new ChangeTransitions(
-              changeRepository, auditService, mock(ApplicationEventPublisher.class)),
+          new ChangeTransitions(changeRepository, auditService, eventPublisher),
           auditService,
+          eventPublisher,
           messages());
 
   private final Change change = new Change();
@@ -142,6 +143,7 @@ class PermissionGranterTest {
                 "changeId",
                 ID));
     verifyClosed(order, "SUCCESS", note);
+    verify(eventPublisher).publishEvent(new PermissionGrantedEvent(50L));
   }
 
   @Test
@@ -179,6 +181,7 @@ class PermissionGranterTest {
                 "changeId",
                 ID));
     verifyClosed(order, "FAILED_ROLLED_BACK", note);
+    verifyNoInteractions(eventPublisher);
   }
 
   @Test

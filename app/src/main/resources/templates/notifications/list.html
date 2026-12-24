@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{nav.notifications}, activeNav='notifications', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <h1 class="md-page-title" th:text="#{nav.notifications}" data-testid="page-title"></h1>
+  </div>
+  <div class="md-stack">
+    <section th:if="${#lists.isEmpty(rows)}" class="md-panel md-empty" data-testid="empty-state">
+      <span class="md-empty-icon">
+        <span class="md-icon md-icon-bell" aria-hidden="true"></span>
+      </span>
+      <h2 class="md-section-title" th:text="#{notifications.empty.title}"></h2>
+      <p th:text="#{notifications.empty.text}"></p>
+    </section>
+    <th:block th:unless="${#lists.isEmpty(rows)}">
+      <div class="md-panel md-notification-panel">
+        <ul th:replace="~{fragments/notifications :: list(${rows})}"></ul>
+      </div>
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{notifications.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+    </th:block>
+  </div>
+</th:block>
+</body>
+</html>

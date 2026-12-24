@@ -1149,3 +1149,94 @@
 .md-check-box.is-invalid .form-check-input:not(:checked) {
   border-color: var(--md-danger-solid);
 }
+
+/* ---- Notifications: the page and the menu of the bell ---- */
+
+.md-notifications {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-notification-panel {
+  padding: var(--md-space-2);
+}
+
+.md-notification {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--md-space-3);
+  width: 100%;
+  padding: var(--md-space-3) var(--md-space-4);
+  border: 0;
+  border-bottom: 1px solid var(--md-border-default);
+  background-color: var(--md-bg-surface);
+  color: var(--md-text-primary);
+  text-align: start;
+}
+
+.md-notification:hover {
+  background-color: var(--md-bg-hover);
+}
+
+.md-notification.is-unread {
+  background-color: var(--md-brand-primary-subtle);
+}
+
+.md-notification.is-unread:hover .md-notification-message {
+  text-decoration: underline;
+}
+
+.md-notification:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.md-notification .md-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--md-brand-primary-text);
+}
+
+.md-notification-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--md-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.md-notification-message {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.is-unread .md-notification-message {
+  font-weight: 600;
+}
+
+.md-notification-text time {
+  color: var(--md-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.md-notification-new {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--md-space-1);
+  color: var(--md-brand-primary-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+}
+
+.md-notification-new::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--md-radius-pill);
+  background-color: currentcolor;
+  content: "";
+}

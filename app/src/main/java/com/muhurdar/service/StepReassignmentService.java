@@ -116,6 +116,7 @@ public class StepReassignmentService {
         step.getId(),
         null,
         values);
+    eventPublisher.publishEvent(new StepReassignedEvent(change.getId(), step.getId()));
   }
 
   private static <T> T found(Optional<T> detail) {

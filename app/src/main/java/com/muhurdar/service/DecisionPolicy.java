@@ -6,6 +6,7 @@ import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.Change;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.Decision;
+import com.muhurdar.model.Role;
 import com.muhurdar.model.RoleEntity;
 import com.muhurdar.model.User;
 import com.muhurdar.repository.AccessRequestDetailRepository;
@@ -68,7 +69,7 @@ class DecisionPolicy {
     }
     List<ApprovalStep> chain =
         steps.stream().filter(step -> step.getRevision() == change.getRevision()).toList();
-    if (chain.stream().anyMatch(step -> isSame(step.getActedBy(), user))) {
+    if (hasActed(chain, user)) {
       return Turn.denied(ErrorCode.DUPLICATE_APPROVER);
     }
     List<ApprovalStep> open =
@@ -89,11 +90,23 @@ class DecisionPolicy {
             : ErrorCode.NOT_STEP_APPROVER);
   }
 
+  /**
+   * Who may decide a step in place of its approver once it is its turn; the rules are those of
+   * {@link #turnOf}.
+   *
+   * @param chain the steps of the revision
+   */
+  List<User> delegatesFor(Change change, ApprovalStep step, List<ApprovalStep> chain) {
+    return delegationResolver.delegatesOf(step.getApprover(), step.getRequiredRole()).stream()
+        .filter(User::isActive)
+        .filter(user -> hasRole(user, step.getRequiredRole()))
+        .filter(user -> !isAbout(change, user) && !hasActed(chain, user))
+        .toList();
+  }
+
   /** The approver or a present delegate, as long as the person still has the role of the step. */
   private boolean answersFor(ApprovalStep step, User user) {
-    return user.getRoles().stream()
-            .map(RoleEntity::getName)
-            .anyMatch(step.getRequiredRole()::equals)
+    return hasRole(user, step.getRequiredRole())
         && (isSame(step.getApprover(), user)
             || delegationResolver.isDelegate(user, step.getApprover(), step.getRequiredRole()));
   }
@@ -105,6 +118,15 @@ class DecisionPolicy {
             .findById(change.getId())
             .filter(request -> isSame(request.getTargetUser(), user))
             .isPresent();
+  }
+
+  /** R9: nobody decides twice in one chain. */
+  private static boolean hasActed(List<ApprovalStep> chain, User user) {
+    return chain.stream().anyMatch(step -> isSame(step.getActedBy(), user));
+  }
+
+  private static boolean hasRole(User user, Role role) {
+    return user.getRoles().stream().map(RoleEntity::getName).anyMatch(role::equals);
   }
 
   private static boolean isSame(User person, User user) {

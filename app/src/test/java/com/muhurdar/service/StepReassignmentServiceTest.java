@@ -116,7 +116,7 @@ class StepReassignmentServiceTest {
             12L,
             null,
             Map.of("changeId", ID, "fromApproverId", 4L, "toApproverId", 6L));
-    verifyNoInteractions(eventPublisher);
+    verify(eventPublisher).publishEvent(new StepReassignedEvent(ID, 12L));
   }
 
   @Test

@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -57,6 +58,7 @@ public class ChangeSubmissionService {
   private final SodPolicy sodPolicy;
   private final ChangeMapper mapper;
   private final AuditService auditService;
+  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public ChangeSubmissionService(
@@ -73,6 +75,7 @@ public class ChangeSubmissionService {
       SodPolicy sodPolicy,
       ChangeMapper mapper,
       AuditService auditService,
+      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeService = changeService;
@@ -87,6 +90,7 @@ public class ChangeSubmissionService {
     this.sodPolicy = sodPolicy;
     this.mapper = mapper;
     this.auditService = auditService;
+    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
@@ -132,6 +136,7 @@ public class ChangeSubmissionService {
     submitted.put("approverIds", steps.stream().map(step -> step.getApprover().getId()).toList());
     auditService.record(
         AuditAction.CHANGE_SUBMITTED, ChangeService.ENTITY_TYPE, id, null, submitted);
+    eventPublisher.publishEvent(new ApprovalTurnEvent(id, steps.getFirst().getId()));
     return changeService.detail(id);
   }
 

@@ -14,7 +14,7 @@
 <!--/* Right after the menu, so its width is set before the page is painted. */-->
 <script th:src="@{/js/shell.js}"></script>
 <div class="md-content">
-  <header th:replace="~{fragments/topbar :: topbar}"></header>
+  <header th:replace="~{fragments/topbar :: topbar(${activeNav})}"></header>
   <main id="main" class="md-main" tabindex="-1">
     <th:block th:replace="${content}"></th:block>
   </main>
