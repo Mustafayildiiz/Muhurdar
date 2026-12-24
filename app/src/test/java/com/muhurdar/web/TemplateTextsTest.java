@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
+import com.muhurdar.model.Outcome;
 import com.muhurdar.model.Role;
 import com.muhurdar.model.Theme;
 import java.io.IOException;
@@ -106,6 +107,7 @@ class TemplateTextsTest {
             SodRuleAdminController.TEXTS,
             ChangePageController.TEXTS,
             ChangePageController.RAISE_TEXTS,
+            ChangePageController.RESULT_TEXTS,
             DecisionHandler.TEXTS,
             DelegationPageController.TEXTS)) {
       keys.addAll(texts.messageKeys());
@@ -119,6 +121,16 @@ class TemplateTextsTest {
     for (ChangeType type : ChangeType.values()) {
       keys.add(ChangeLabel.of(type).messageKey());
     }
+    for (Outcome outcome : Outcome.values()) {
+      keys.add(ChangeLabel.of(outcome).messageKey());
+    }
+    keys.addAll(
+        List.of(
+            RevisionView.CURRENT,
+            RevisionView.DRAFT,
+            RevisionView.REJECTED,
+            RevisionView.RISK_RAISED,
+            RevisionView.EDITED));
     keys.addAll(ChangePageController.CHECKLIST_SUGGESTIONS);
     keys.addAll(List.of("format.date", "format.date_time"));
     keys.addAll(List.of("changes.form.raised_hint.medium", "changes.form.raised_hint.high"));

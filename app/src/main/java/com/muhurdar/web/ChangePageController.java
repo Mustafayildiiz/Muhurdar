@@ -2,26 +2,36 @@ package com.muhurdar.web;
 
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.dto.ApprovalStepResponse;
+import com.muhurdar.dto.CancelRequest;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
+import com.muhurdar.dto.ChangeRevisionResponse;
 import com.muhurdar.dto.ChangeSummary;
 import com.muhurdar.dto.DecisionRequest;
 import com.muhurdar.dto.PageResponse;
+import com.muhurdar.dto.ResultRequest;
 import com.muhurdar.dto.RiskRaiseRequest;
 import com.muhurdar.dto.SystemChangeRequest;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
+import com.muhurdar.model.Outcome;
 import com.muhurdar.model.RiskLevel;
+import com.muhurdar.service.ChangeLifecycleService;
+import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
 import com.muhurdar.service.RiskRaiseService;
 import com.muhurdar.service.TargetSystemService;
 import com.muhurdar.web.FormTexts.FieldText;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -91,6 +101,18 @@ public class ChangePageController {
               ErrorCode.RISK_DOWNGRADE_FORBIDDEN,
               new FieldText("riskLevel", "error.risk_downgrade_forbidden")));
 
+  static final FormTexts RESULT_TEXTS =
+      new FormTexts(
+          Map.of(
+              "outcome", "changes.error.outcome",
+              "outcome.NOT_NULL", "changes.error.outcome",
+              "resultNote", "changes.error.result_note",
+              "resultNote.NOT_BLANK", "changes.error.result_missing"),
+          Map.of());
+
+  /** For actions without any input. */
+  private static final FormTexts NO_TEXTS = new FormTexts(Map.of(), Map.of());
+
   /** A status to filter by, with its value and how it is shown. */
   public record StatusOption(ChangeStatus value, ChangeLabel label) {}
 
@@ -110,6 +132,8 @@ public class ChangePageController {
   private final TargetSystemService targetSystemService;
   private final DecisionHandler decisionHandler;
   private final RiskRaiseService riskRaiseService;
+  private final ChangeLifecycleService lifecycleService;
+  private final ChangeRevisionService revisionService;
   private final FormHandler formHandler;
 
   public ChangePageController(
@@ -118,12 +142,16 @@ public class ChangePageController {
       TargetSystemService targetSystemService,
       DecisionHandler decisionHandler,
       RiskRaiseService riskRaiseService,
+      ChangeLifecycleService lifecycleService,
+      ChangeRevisionService revisionService,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
     this.targetSystemService = targetSystemService;
     this.decisionHandler = decisionHandler;
     this.riskRaiseService = riskRaiseService;
+    this.lifecycleService = lifecycleService;
+    this.revisionService = revisionService;
     this.formHandler = formHandler;
   }
 
@@ -151,8 +179,34 @@ public class ChangePageController {
     return detailView(model, id);
   }
 
+  /** The record with the history of its revisions, and what differs between two of them. */
+  @GetMapping("/{id}/revisions")
+  public String revisions(
+      @PathVariable Long id,
+      @RequestParam(required = false) Integer from,
+      @RequestParam(required = false) Integer to,
+      Model model) {
+    if (from != null && to != null) {
+      model.addAttribute("from", from);
+      model.addAttribute("to", to);
+      model.addAttribute(
+          "differences",
+          revisionService.diff(id, from, to).stream().map(DifferenceRow::of).toList());
+    }
+    return detailView(model, id, true);
+  }
+
   /** Reached by reloading or changing the language after a refused action. */
-  @GetMapping({"/{id}/submit", "/{id}/approve", "/{id}/reject", "/{id}/raise-risk"})
+  @GetMapping({
+    "/{id}/submit",
+    "/{id}/approve",
+    "/{id}/reject",
+    "/{id}/raise-risk",
+    "/{id}/cancel",
+    "/{id}/start",
+    "/{id}/result",
+    "/{id}/close"
+  })
   public String acted(@PathVariable Long id) {
     return REDIRECT + PATH + "/" + id;
   }
@@ -223,13 +277,94 @@ public class ChangePageController {
         .orElseGet(
             () -> {
               String view = detailView(model, id);
-              boolean aboutAField =
-                  !((Map<?, ?>) model.getAttribute(FormHandler.FIELD_ERRORS)).isEmpty();
-              if (aboutAField && model.getAttribute(RISK_RAISE) != null) {
+              if (isAboutAField(model) && model.getAttribute(RISK_RAISE) != null) {
                 model.addAttribute("refusedRaise", request);
               }
               return view;
             });
+  }
+
+  @PostMapping("/{id}/cancel")
+  public String cancel(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      Model model,
+      HttpServletResponse response) {
+    // The design has no field for a reason; only the API takes one.
+    return act(
+        id, () -> lifecycleService.cancel(id, new CancelRequest(version, null)), model, response);
+  }
+
+  @PostMapping("/{id}/start")
+  public String start(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    return act(
+        id,
+        () -> {
+          ChangeDetail started = lifecycleService.start(id, version);
+          redirect.addFlashAttribute("startedChange", started.displayNo());
+          return started;
+        },
+        model,
+        response);
+  }
+
+  @PostMapping("/{id}/result")
+  public String result(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      @RequestParam(required = false) Outcome outcome,
+      @RequestParam(required = false) String resultNote,
+      Model model,
+      HttpServletResponse response,
+      RedirectAttributes redirect) {
+    ResultRequest request =
+        new ResultRequest(version, outcome, DecisionHandler.withPlainLines(resultNote));
+    return formHandler
+        .submit(
+            () -> lifecycleService.recordResult(id, request),
+            RESULT_TEXTS,
+            model,
+            response,
+            request)
+        .map(
+            change -> {
+              redirect.addFlashAttribute("implementedChange", change.displayNo());
+              return REDIRECT + PATH + "/" + id;
+            })
+        .orElseGet(
+            () -> {
+              if (isAboutAField(model)) {
+                model.addAttribute("refusedResult", request);
+              }
+              return detailView(model, id);
+            });
+  }
+
+  @PostMapping("/{id}/close")
+  public String close(
+      @PathVariable Long id,
+      @RequestParam Long version,
+      Model model,
+      HttpServletResponse response) {
+    return act(id, () -> lifecycleService.close(id, version), model, response);
+  }
+
+  /** Runs an action without input; a refusal is shown on the page of the record. */
+  private String act(
+      Long id, Supplier<ChangeDetail> action, Model model, HttpServletResponse response) {
+    return formHandler
+        .submit(action, NO_TEXTS, model, response)
+        .map(change -> REDIRECT + PATH + "/" + id)
+        .orElseGet(() -> detailView(model, id));
+  }
+
+  private static boolean isAboutAField(Model model) {
+    return !((Map<?, ?>) model.getAttribute(FormHandler.FIELD_ERRORS)).isEmpty();
   }
 
   @GetMapping("/new")
@@ -318,43 +453,88 @@ public class ChangePageController {
   }
 
   private static String done(ChangeDetail change, boolean submitted, RedirectAttributes redirect) {
-    redirect.addFlashAttribute(submitted ? "submittedChange" : "savedChange", change.displayNo());
+    String message = submitted ? "submittedChange" : "savedChange";
+    if (change.status() == ChangeStatus.APPROVED) {
+      // An approved record that was saved without a change keeps its approvals.
+      message = "unchangedChange";
+    }
+    redirect.addFlashAttribute(message, change.displayNo());
     return REDIRECT + PATH + "/" + change.id();
   }
 
   private String detailView(Model model, Long id) {
+    return detailView(model, id, false);
+  }
+
+  /**
+   * @param history whether the page shows the revisions instead of the content of the record
+   */
+  private String detailView(Model model, Long id, boolean history) {
     ChangeDetail change = changeService.detail(id);
     boolean draft = change.status() == ChangeStatus.DRAFT;
     model.addAttribute("change", change);
     model.addAttribute("status", ChangeLabel.of(change.status()));
     model.addAttribute("type", ChangeLabel.of(change.type()));
+    model.addAttribute(
+        "outcome", change.outcome() == null ? null : ChangeLabel.of(change.outcome()));
     model.addAttribute("draft", draft);
-    model.addAttribute("canEdit", change.allowedActions().contains(ChangeAction.EDIT));
-    model.addAttribute("canSubmit", change.allowedActions().contains(ChangeAction.SUBMIT));
+    model.addAttribute("actions", change.allowedActions().stream().map(Enum::name).toList());
     model.addAttribute("decision", DecisionTarget.of(change));
     if (change.allowedActions().contains(ChangeAction.RAISE_RISK)) {
       model.addAttribute(RISK_RAISE, riskRaiseService.outlook(id));
     }
     model.addAttribute("securityStepAdded", hasAddedStep(change));
-    ApprovalStepResponse rejectedStep = draft ? firstStepBefore(change, Decision.REJECTED) : null;
+    model.addAttribute(
+        "stepsVoided", RevisionView.firstStep(change, change.revision(), Decision.VOID) != null);
+    int previous = change.revision() - 1;
+    ApprovalStepResponse rejectedStep =
+        draft ? RevisionView.firstStep(change, previous, Decision.REJECTED) : null;
     model.addAttribute("rejectedStep", rejectedStep);
     // Without a rejection only a raised risk makes a draft of a record that waits for approval.
     model.addAttribute(
         "returnedStep",
-        draft && rejectedStep == null ? firstStepBefore(change, Decision.VOID) : null);
-    model.addAttribute(
-        "steps",
-        draft ? TimelineStep.preview(submissionService.previewChain(id)) : TimelineStep.of(change));
+        draft && rejectedStep == null
+            ? RevisionView.firstStep(change, previous, Decision.VOID)
+            : null);
+    model.addAttribute("history", history);
+    Map<Integer, OffsetDateTime> submitted = submissionsOf(id);
+    model.addAttribute("revisions", RevisionView.of(change, submitted));
+    model.addAttribute("timeline", timelineOf(change, submitted, history));
     return "changes/detail";
   }
 
-  /** The first step of the revision before this one with the decision; null when there is none. */
-  private static ApprovalStepResponse firstStepBefore(ChangeDetail change, Decision decision) {
-    return change.approvalSteps().stream()
-        .filter(step -> step.revision() == change.revision() - 1)
-        .filter(step -> step.decision() == decision)
-        .findFirst()
-        .orElse(null);
+  private Map<Integer, OffsetDateTime> submissionsOf(Long id) {
+    return revisionService.list(id).stream()
+        .collect(
+            Collectors.toMap(
+                ChangeRevisionResponse::revision, ChangeRevisionResponse::submittedAt));
+  }
+
+  /** The steps of the present revision; the history also has the ones before it. */
+  private List<TimelineGroup> timelineOf(
+      ChangeDetail change, Map<Integer, OffsetDateTime> submitted, boolean history) {
+    int present = change.revision();
+    List<TimelineGroup> groups = new ArrayList<>();
+    for (int revision = history ? 1 : present; revision < present; revision++) {
+      groups.add(
+          new TimelineGroup(
+              revision,
+              false,
+              false,
+              submitted.get(revision),
+              TimelineStep.of(change, revision, submitted.get(revision))));
+    }
+    boolean draft = change.status() == ChangeStatus.DRAFT;
+    groups.add(
+        new TimelineGroup(
+            present,
+            true,
+            draft,
+            submitted.get(present),
+            draft
+                ? TimelineStep.preview(submissionService.previewChain(change.id()))
+                : TimelineStep.of(change, present, submitted.get(present))));
+    return groups;
   }
 
   /** Whether the present chain has got a security step because the risk was raised. */

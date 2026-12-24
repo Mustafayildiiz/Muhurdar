@@ -27,7 +27,7 @@ class TimelineStepTest {
   @Test
   void onlyTheFirstPendingStepIsCurrent() {
     List<TimelineStep> steps =
-        TimelineStep.of(
+        stepsOf(
             change(
                 ChangeStatus.PENDING_APPROVAL,
                 step(1, 1, Decision.APPROVED),
@@ -41,8 +41,7 @@ class TimelineStepTest {
   @Test
   void startOfTheFirstStepIsUnknown() {
     TimelineStep first =
-        TimelineStep.of(change(ChangeStatus.PENDING_APPROVAL, step(1, 1, Decision.PENDING)))
-            .getFirst();
+        stepsOf(change(ChangeStatus.PENDING_APPROVAL, step(1, 1, Decision.PENDING))).getFirst();
 
     assertEquals(State.CURRENT, first.state());
     assertNull(first.time());
@@ -59,7 +58,7 @@ class TimelineStepTest {
             step(2, 1, Decision.PENDING));
     when(change.revision()).thenReturn(2);
 
-    assertEquals(List.of(State.CURRENT), states(TimelineStep.of(change)));
+    assertEquals(List.of(State.CURRENT), states(stepsOf(change)));
   }
 
   @Test
@@ -69,10 +68,10 @@ class TimelineStepTest {
             ChangeStatus.PENDING_APPROVAL,
             step(1, 1, Decision.PENDING),
             step(1, 2, Decision.PENDING));
-    assertFalse(TimelineStep.of(change).getFirst().yours());
+    assertFalse(stepsOf(change).getFirst().yours());
 
     when(change.allowedActions()).thenReturn(List.of(ChangeAction.APPROVE, ChangeAction.REJECT));
-    List<TimelineStep> steps = TimelineStep.of(change);
+    List<TimelineStep> steps = stepsOf(change);
     assertTrue(steps.getFirst().yours());
     assertFalse(steps.getLast().yours());
   }
@@ -93,7 +92,7 @@ class TimelineStepTest {
             DECIDED,
             false);
 
-    TimelineStep step = TimelineStep.of(change(ChangeStatus.APPROVED, decided)).getFirst();
+    TimelineStep step = stepsOf(change(ChangeStatus.APPROVED, decided)).getFirst();
 
     assertEquals("mgr1", step.approver().username());
     assertEquals("Elif Kaya", step.delegate());
@@ -117,7 +116,7 @@ class TimelineStepTest {
             true);
 
     List<TimelineStep> steps =
-        TimelineStep.of(change(ChangeStatus.PENDING_APPROVAL, step(1, 2, Decision.PENDING), added));
+        stepsOf(change(ChangeStatus.PENDING_APPROVAL, step(1, 2, Decision.PENDING), added));
 
     assertFalse(steps.getFirst().addedByRiskRaise());
     assertTrue(steps.getLast().addedByRiskRaise());
@@ -127,10 +126,14 @@ class TimelineStepTest {
   void noStepIsCurrentOutsideTheApproval() {
     assertEquals(
         List.of(State.WAITING),
-        states(TimelineStep.of(change(ChangeStatus.CANCELLED, step(1, 1, Decision.PENDING)))));
+        states(stepsOf(change(ChangeStatus.CANCELLED, step(1, 1, Decision.PENDING)))));
     assertEquals(
         List.of(State.WAITING),
         states(TimelineStep.preview(List.of(step(1, 1, Decision.PENDING)))));
+  }
+
+  private static List<TimelineStep> stepsOf(ChangeDetail change) {
+    return TimelineStep.of(change, change.revision(), null);
   }
 
   private static List<State> states(List<TimelineStep> steps) {

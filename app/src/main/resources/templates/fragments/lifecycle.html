@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Confirm an action after the redirect. A cancelled or closed record says so on its page. */-->
+<th:block th:fragment="toasts">
+  <div th:replace="~{fragments/alerts :: toast(#{changes.started.title},
+      ${startedChange} ? #{changes.started.text(${startedChange})})}"></div>
+  <div th:replace="~{fragments/alerts :: toast(#{changes.implemented.title},
+      ${implementedChange} ? #{changes.implemented.text(${implementedChange})})}"></div>
+</th:block>
+
+<!--/* Action of the requester that needs no input. action: address, icon: icon name. */-->
+<form th:fragment="action-button(action, version, icon, text, testId)" method="post" th:action="${action}">
+  <input type="hidden" name="version" th:value="${version}">
+  <button type="submit" class="btn btn-primary" th:data-testid="${testId}">
+    <span class="md-icon" th:classappend="${'md-icon-' + icon}" aria-hidden="true"></span>
+    <span th:text="${text}"></span>
+  </button>
+</form>
+
+<!--/* What the present status means. title, text: texts, kind: info, success or warning. */-->
+<div th:fragment="notice(kind, icon, title, text, testId)" class="alert md-alert"
+     th:classappend="${'alert-' + kind}" th:data-testid="${testId}">
+  <span class="md-icon md-icon-20" th:classappend="${'md-icon-' + icon}" aria-hidden="true"></span>
+  <div>
+    <p class="md-alert-title" th:text="${title}"></p>
+    <p th:text="${text}"></p>
+  </div>
+</div>
+
+<!--/* change: ChangeDetail. */-->
+<div th:fragment="cancel-dialog(change)" class="modal fade" id="modal-cancel" tabindex="-1"
+     aria-labelledby="modal-cancel-title" aria-hidden="true" data-dialog data-testid="modal-cancel">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/changes/{id}/cancel(id=${change.id})}">
+      <header th:replace="~{fragments/decision :: dialog-header('modal-cancel-title', #{changes.cancel.title})}"></header>
+      <div class="modal-body md-form">
+        <p class="md-modal-text" th:text="#{changes.cancel.text(${change.displayNo})}"></p>
+        <th:block th:if="${change.status.name() == 'PENDING_APPROVAL'}">
+          <div th:replace="~{fragments/lifecycle :: notice('warning', 'alert-triangle',
+              #{changes.cancel.steps.title}, #{changes.cancel.steps.text}, 'alert-cancel-steps')}"></div>
+        </th:block>
+        <input type="hidden" name="version" th:value="${change.version}">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+        <button type="submit" class="btn btn-danger" th:text="#{changes.cancel}"
+                data-testid="btn-cancel-confirm"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!--/* change: ChangeDetail, input: ResultRequest that was refused, with which the dialog opens
+     again. */-->
+<div th:fragment="result-dialog(change, input)" class="modal fade" id="modal-result" tabindex="-1"
+     aria-labelledby="modal-result-title" aria-hidden="true" data-dialog
+     th:data-dialog-open="${input != null} ? 'true'" data-testid="modal-result">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" th:action="@{/changes/{id}/result(id=${change.id})}">
+      <header th:replace="~{fragments/decision :: dialog-header('modal-result-title', #{changes.result.title})}"></header>
+      <div class="modal-body md-form">
+        <fieldset role="radiogroup" aria-required="true" th:with="error=${fieldErrors['outcome']}"
+                  th:aria-invalid="${error} ? 'true'"
+                  th:aria-describedby="${error} ? 'result-outcome-error'">
+          <legend class="form-label">
+            <span th:text="#{changes.result.outcome}"></span>
+            <span class="md-required" aria-hidden="true" th:text="#{common.required_mark}"></span>
+          </legend>
+          <div class="form-check">
+            <input id="outcome-success" type="radio" name="outcome" value="SUCCESS"
+                   class="form-check-input" th:classappend="${error} ? 'is-invalid'"
+                   th:checked="${input?.outcome?.name() == 'SUCCESS'}"
+                   data-testid="radio-outcome-success">
+            <label class="form-check-label" for="outcome-success"
+                   th:text="#{changes.outcome.success}"></label>
+          </div>
+          <div class="form-check">
+            <input id="outcome-partial" type="radio" name="outcome" value="PARTIAL"
+                   class="form-check-input" th:classappend="${error} ? 'is-invalid'"
+                   th:checked="${input?.outcome?.name() == 'PARTIAL'}"
+                   data-testid="radio-outcome-partial">
+            <label class="form-check-label" for="outcome-partial"
+                   th:text="#{changes.outcome.partial}"></label>
+          </div>
+          <div class="form-check">
+            <input id="outcome-failed" type="radio" name="outcome" value="FAILED_ROLLED_BACK"
+                   class="form-check-input" th:classappend="${error} ? 'is-invalid'"
+                   th:checked="${input?.outcome?.name() == 'FAILED_ROLLED_BACK'}"
+                   data-testid="radio-outcome-failed">
+            <label class="form-check-label" for="outcome-failed"
+                   th:text="#{changes.outcome.failed}"></label>
+          </div>
+          <p th:replace="~{fragments/forms :: error('result-outcome', ${error})}"></p>
+        </fieldset>
+
+        <div th:with="error=${fieldErrors['resultNote']}">
+          <label th:replace="~{fragments/forms :: label('result-note', #{changes.result.note})}"></label>
+          <textarea id="result-note" name="resultNote" class="form-control" rows="4" maxlength="4000"
+                    th:classappend="${error} ? 'is-invalid'" th:text="${input?.resultNote}"
+                    aria-required="true" th:aria-invalid="${error} ? 'true'"
+                    th:aria-describedby="${error} ? 'result-note-error result-note-hint'
+                        : 'result-note-hint'"
+                    data-testid="input-result-note"></textarea>
+          <p th:replace="~{fragments/forms :: error('result-note', ${error})}"></p>
+          <p class="form-text" id="result-note-hint" th:text="#{changes.result.note_hint}"></p>
+        </div>
+        <input type="hidden" name="version" th:value="${input != null ? input.version : change.version}">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-bs-dismiss="modal"
+                th:text="#{common.cancel}" data-testid="btn-modal-cancel"></button>
+        <button type="submit" class="btn btn-primary" th:text="#{changes.result.save}"
+                data-testid="btn-result-confirm"></button>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>
