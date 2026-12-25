@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.agent.ScenarioResult.Outcome;
+import com.muhurdar.agent.ScenarioResult.Source;
 import com.muhurdar.agent.ScenarioResult.StepResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -43,12 +45,12 @@ class AgentMainTest {
           List.of(new Violation("R3", "check", "change 1", Map.of("status", "APPROVED"))));
 
       RunReport report =
-          AgentMain.run(
-              "test",
-              new ApiClient(application.url(), "secret"),
-              oracle,
-              scenarios,
-              folder.resolve("report"));
+          new AgentRun(
+                  new ApiClient(application.url(), "secret"),
+                  oracle,
+                  null,
+                  Clock.systemDefaultZone())
+              .run("test", scenarios, folder, folder.resolve("report"));
 
       assertTrue(AgentMain.isFailed(report));
     }
@@ -57,7 +59,7 @@ class AgentMainTest {
     assertEquals("AS_EXPECTED", json.at("/scenarios/0/outcome").asString());
     assertEquals(200, json.at("/scenarios/0/steps/0/status").asInt());
     String markdown = Files.readString(folder.resolve("report/" + RunReport.MARKDOWN_FILE));
-    assertTrue(markdown.contains("| a | R3 | AS_EXPECTED | 1 | 1 |"), markdown);
+    assertTrue(markdown.contains("| a | REPLAY | R3 | AS_EXPECTED | 1 | 1 |"), markdown);
     assertTrue(markdown.contains("x \\| y"), markdown);
     assertTrue(
         markdown.contains("**R3 violated** after step 1: check, change 1 {status=APPROVED}"),
@@ -69,7 +71,7 @@ class AgentMainTest {
   void otherProfilesAreRefused(String profile) {
     assertThrows(
         IllegalArgumentException.class,
-        () -> AgentMain.run(profile, "http://localhost:1", NO_DATABASE, folder, folder));
+        () -> AgentMain.run(profile, "http://localhost:1", NO_DATABASE, folder, folder, folder));
   }
 
   @ParameterizedTest
@@ -83,7 +85,7 @@ class AgentMainTest {
   void otherComputersAreRefused(String url) {
     assertThrows(
         IllegalArgumentException.class,
-        () -> AgentMain.run("test", url, NO_DATABASE, folder, folder));
+        () -> AgentMain.run("test", url, NO_DATABASE, folder, folder, folder));
   }
 
   @Test
@@ -97,7 +99,7 @@ class AgentMainTest {
 
   @Test
   void runWithoutScenariosProvesNothing() {
-    assertTrue(AgentMain.isFailed(new RunReport("test", OffsetDateTime.now(), List.of())));
+    assertTrue(AgentMain.isFailed(report("test")));
   }
 
   @Test
@@ -115,13 +117,22 @@ class AgentMainTest {
   void missingDatabaseStopsTheRun() {
     assertThrows(
         IllegalStateException.class,
-        () -> AgentMain.run("test", "http://localhost:1", NO_DATABASE, folder, folder));
+        () -> AgentMain.run("test", "http://localhost:1", NO_DATABASE, folder, folder, folder));
   }
 
   private static RunReport report(String profile, Outcome outcome, StepResult... steps) {
+    return report(
+        profile,
+        new ScenarioResult(
+            Source.REPLAY, "a", "R1", "", outcome, List.of(), List.of(steps), List.of()));
+  }
+
+  private static RunReport report(String profile, ScenarioResult... scenarios) {
     return new RunReport(
         profile,
         OffsetDateTime.now(),
-        List.of(new ScenarioResult("a", "R1", "", outcome, List.of(), List.of(steps))));
+        RunReport.Exploration.skipped("no key"),
+        List.of(scenarios),
+        List.of());
   }
 }

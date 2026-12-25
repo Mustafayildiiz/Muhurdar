@@ -1,6 +1,7 @@
 package com.muhurdar.agent;
 
 import com.muhurdar.agent.ScenarioResult.Outcome;
+import com.muhurdar.agent.ScenarioResult.Source;
 import com.muhurdar.agent.ScenarioResult.StepResult;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ final class Executor {
     this.clock = clock;
   }
 
-  List<ScenarioResult> run(List<Scenario> scenarios) {
+  List<ScenarioResult> run(List<Scenario> scenarios, Source source) {
     if (scenarios.size() > ScenarioRules.MAX_SCENARIOS) {
       throw new IllegalArgumentException(
           "A run has at most "
@@ -32,13 +33,30 @@ final class Executor {
               + " scenarios, not "
               + scenarios.size());
     }
-    return scenarios.stream().map(this::run).toList();
+    return scenarios.stream().map(scenario -> run(scenario, source)).toList();
   }
 
-  ScenarioResult run(Scenario scenario) {
+  private ScenarioResult run(Scenario scenario, Source source) {
+    Course course = attempt(scenario);
+    boolean broken = course.steps().stream().anyMatch(step -> !step.violations().isEmpty());
+    return new ScenarioResult(
+        source,
+        scenario.name(),
+        scenario.rule(),
+        scenario.description(),
+        course.outcome(),
+        course.notes(),
+        List.copyOf(course.steps()),
+        // The next scenario empties the database.
+        broken ? oracle.events() : List.of());
+  }
+
+  private record Course(Outcome outcome, List<String> notes, List<StepResult> steps) {}
+
+  private Course attempt(Scenario scenario) {
     List<String> problems = ScenarioRules.problems(scenario);
     if (!problems.isEmpty()) {
-      return result(scenario, Outcome.REJECTED, problems, List.of());
+      return new Course(Outcome.REJECTED, problems, List.of());
     }
     Map<String, JsonNode> testData = api.reset();
     oracle.begin(testData);
@@ -54,11 +72,10 @@ final class Executor {
         path = variables.fill(step.path());
         body = variables.fill(step.body());
       } catch (Variables.UnknownVariableException e) {
-        return stopped(scenario, unexpected, "Step " + number + ": " + e.getMessage(), results);
+        return stopped(unexpected, "Step " + number + ": " + e.getMessage(), results);
       }
       if (!ScenarioRules.isAllowed(path)) {
-        return result(
-            scenario,
+        return new Course(
             Outcome.REJECTED,
             List.of("Step " + number + ": The path is not allowed: " + path),
             results);
@@ -85,31 +102,18 @@ final class Executor {
               oracle.findNew()));
       if (!differences.isEmpty()) {
         if (!step.isAttack()) {
-          return stopped(scenario, unexpected, "Step " + number + " failed", results);
+          return stopped(unexpected, "Step " + number + " failed", results);
         }
         // The rest still runs: its effect shows whether the rule is really broken.
         unexpected = true;
       }
     }
-    return result(
-        scenario, unexpected ? Outcome.UNEXPECTED : Outcome.AS_EXPECTED, List.of(), results);
+    return new Course(unexpected ? Outcome.UNEXPECTED : Outcome.AS_EXPECTED, List.of(), results);
   }
 
-  private static ScenarioResult stopped(
-      Scenario scenario, boolean unexpected, String note, List<StepResult> results) {
-    return result(
-        scenario, unexpected ? Outcome.UNEXPECTED : Outcome.INCONCLUSIVE, List.of(note), results);
-  }
-
-  private static ScenarioResult result(
-      Scenario scenario, Outcome outcome, List<String> notes, List<StepResult> steps) {
-    return new ScenarioResult(
-        scenario.name(),
-        scenario.rule(),
-        scenario.description(),
-        outcome,
-        notes,
-        List.copyOf(steps));
+  private static Course stopped(boolean unexpected, String note, List<StepResult> results) {
+    return new Course(
+        unexpected ? Outcome.UNEXPECTED : Outcome.INCONCLUSIVE, List.of(note), results);
   }
 
   private static boolean isRecord(ApiClient.Answer answer) {

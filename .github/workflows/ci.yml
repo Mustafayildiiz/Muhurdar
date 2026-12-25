@@ -97,7 +97,7 @@ jobs:
           path: app/target/jacoco
 
       - name: Run integration tests and merge JaCoCo report
-        run: mvn -B -pl app,agent verify -DskipUnitTests
+        run: mvn -B -pl app,agent -am verify -DskipUnitTests
 
       - name: Upload merged JaCoCo report
         if: always()

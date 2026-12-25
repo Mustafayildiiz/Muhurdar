@@ -22,8 +22,20 @@ final class DatabaseOracle implements Oracle, AutoCloseable {
 
   private static final String USER_PREFIX = "user.";
 
+  private static final String EVENTS =
+      """
+      SELECT CONCAT_WS(' ', l.created_at, u.username, l.action, l.entity_type, l.entity_id,
+                       'old: ' || l.old_value::text, 'new: ' || l.new_value::text)
+      FROM audit_logs l
+      LEFT JOIN users u ON u.id = l.actor_id
+      WHERE l.id > ?
+      ORDER BY l.id
+      LIMIT 200
+      """;
+
   private final Connection connection;
   private final Set<String> known = new HashSet<>();
+  private long lastEventBefore;
 
   DatabaseOracle(String url, String user, String password) {
     PGSimpleDataSource dataSource = new PGSimpleDataSource();
@@ -52,6 +64,8 @@ final class DatabaseOracle implements Oracle, AutoCloseable {
                 name.substring(USER_PREFIX.length()));
           }
         });
+    lastEventBefore =
+        Long.parseLong(texts("SELECT COALESCE(MAX(id), ?) FROM audit_logs", 0L).getFirst());
     known.clear();
     findAll().forEach(violation -> known.add(key(violation)));
   }
@@ -68,6 +82,27 @@ final class DatabaseOracle implements Oracle, AutoCloseable {
   @Override
   public List<Violation> findNew() {
     return findAll().stream().filter(violation -> known.add(key(violation))).toList();
+  }
+
+  @Override
+  public List<String> events() {
+    return texts(EVENTS, lastEventBefore);
+  }
+
+  private List<String> texts(String sql, long value) {
+    return inTransaction(
+        () -> {
+          try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, value);
+            try (ResultSet rows = statement.executeQuery()) {
+              List<String> texts = new ArrayList<>();
+              while (rows.next()) {
+                texts.add(rows.getString(1));
+              }
+              return texts;
+            }
+          }
+        });
   }
 
   /** Every violation, including those of the test data. */

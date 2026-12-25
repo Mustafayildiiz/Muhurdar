@@ -27,7 +27,7 @@ public final class ScenarioRules {
           "auditor1",
           "admin1");
 
-  private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
+  static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
   private static final Pattern NAME = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
   private static final Pattern RULE = Pattern.compile("R([1-9]|1[01])");
 
