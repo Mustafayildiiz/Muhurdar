@@ -113,10 +113,11 @@ class DecisionPolicy {
 
   /** Whether the user asked for the record or would receive the requested permission (R1). */
   private boolean isAbout(Change change, User user) {
-    return accessRequestRepository
-        .findById(change.getId())
-        .filter(request -> isSame(request.getTargetUser(), user))
-        .isPresent();
+    return isSame(change.getRequester(), user)
+        || accessRequestRepository
+            .findById(change.getId())
+            .filter(request -> isSame(request.getTargetUser(), user))
+            .isPresent();
   }
 
   /** R9: nobody decides twice in one chain. */

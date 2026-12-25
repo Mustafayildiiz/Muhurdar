@@ -254,3 +254,14 @@ jobs:
     steps:
       - name: Only for the trial
         run: echo "The deploy would run now."
+
+  probe:
+    name: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask Gemini with different schemas
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 .github/scripts/probe.py
