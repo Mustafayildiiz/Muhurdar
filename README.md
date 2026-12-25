@@ -33,7 +33,7 @@ Bir kez yapılacaklar:
    | `DEMO_PASSWORD` | Demo hesaplarının parolası |
    | `GEMINI_API_KEY` | İsteğe bağlı; geri dönüş planı önerilerini açar. Ayarlanırsa kullanıcıların yazdığı adımlar ve geri dönüş planları Google Gemini'ye gönderilir; ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir. |
 
-5. **GitHub → Settings → Secrets and variables → Actions:** Render'daki "Deploy Hook" adresini `RENDER_DEPLOY_HOOK` adlı *secret*, uygulamanın adresini (`https://….onrender.com`) `APP_URL` adlı *variable* olarak ekleyin.
+5. **GitHub → Settings → Secrets and variables → Actions:** Render'daki "Deploy Hook" adresini `RENDER_DEPLOY_HOOK` adlı *secret*, uygulamanın adresini (`https://….onrender.com`) `APP_URL` adlı *variable* olarak ekleyin. İsteğe bağlı `GEMINI_API_KEY` adlı *secret*, AI test ajanının CI'da yeni saldırılar planlamasını sağlar; yoksa yalnızca kayıtlı saldırılar çalışır. Ajan Google'a yalnızca bu depodaki belgeleri, API tanımını ve uydurma test verisini gönderir.
 
 Ücretsiz Render servisi 15 dakika istek almazsa uyur. Aynı işlemci ve bellek sınırıyla yapılan yerel denemede uygulama yaklaşık 4,5 dakikada açıldı; uyandıktan sonraki ilk istek bu kadar bekleyebilir.
 
