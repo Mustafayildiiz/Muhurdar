@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.support.HttpTestClient;
+import com.muhurdar.support.RowLock;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -218,7 +219,9 @@ class AccessRequestApiIT {
   @Test
   @Tag("R8")
   void onlyOneOfTwoParallelGrantsThatExcludeEachOtherWins() throws Exception {
-    for (int round = 0; round < 4; round++) {
+    Long targetUser =
+        jdbcTemplate.queryForObject("SELECT id FROM users WHERE username = 'emp2'", Long.class);
+    for (int round = 0; round < 3; round++) {
       jdbcTemplate.update("DELETE FROM user_permissions");
       Long vendors = submitted("emp2", "emp2", "ERP.VENDOR_MANAGE", 30);
       Long payments = submitted("emp2", "emp2", "ERP.PAYMENT_APPROVE", 30);
@@ -226,7 +229,11 @@ class AccessRequestApiIT {
       approveUpToTheLastStep(payments, "mgr2");
 
       List<JsonNode> closed =
-          inParallel(() -> approveLastStep(vendors), () -> approveLastStep(payments));
+          RowLock.overlap(
+              jdbcTemplate,
+              "users",
+              targetUser,
+              List.of(() -> approveLastStep(vendors), () -> approveLastStep(payments)));
 
       assertEquals(
           List.of("FAILED_ROLLED_BACK", "SUCCESS"),

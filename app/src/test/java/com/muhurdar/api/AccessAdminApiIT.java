@@ -77,6 +77,7 @@ class AccessAdminApiIT {
 
   @ParameterizedTest
   @ValueSource(strings = {"MANAGER", "SYSTEM_OWNER", "SECURITY"})
+  @Tag("R7")
   void adminCannotTakeAnApproverRole(String role) throws Exception {
     HttpResponse<String> response = setRoles("admin1", "\"ADMIN\", \"" + role + "\"");
 
@@ -225,6 +226,7 @@ class AccessAdminApiIT {
   }
 
   @Test
+  @Tag("R7")
   void samePairCannotBeAddedTwiceInAnyOrder() throws Exception {
     Long invoice = permissionId("ERP.INVOICE_CREATE");
     Long payment = permissionId("ERP.PAYMENT_APPROVE");

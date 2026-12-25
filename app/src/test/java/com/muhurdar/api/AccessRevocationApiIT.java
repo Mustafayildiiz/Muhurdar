@@ -7,12 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.support.ChangeFixture;
 import com.muhurdar.support.HttpTestClient;
+import com.muhurdar.support.RowLock;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -161,17 +159,16 @@ class AccessRevocationApiIT {
   @Test
   @Tag("R7")
   void onlyOneOfTwoParallelRevocationsSucceeds() throws Exception {
-    for (int round = 0; round < 4; round++) {
+    for (int round = 0; round < 3; round++) {
       jdbcTemplate.update("UPDATE user_permissions SET revoked_at = NULL WHERE id = ?", held);
       List<Callable<Integer>> both =
           List.of(() -> revoke("emp2", held).statusCode(), () -> revoke("sec1", held).statusCode());
-      try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-        assertEquals(
-            List.of(201, 409),
-            executor.invokeAll(both).stream().map(Future::resultNow).sorted().toList());
-      }
+      assertEquals(
+          List.of(201, 409),
+          RowLock.overlap(jdbcTemplate, "user_permissions", held, both).stream().sorted().toList());
     }
-    assertEquals(4, count("SELECT count(*) FROM changes"));
+    assertEquals(3, count("SELECT count(*) FROM changes"));
+    assertEquals(3, count("SELECT count(*) FROM audit_logs WHERE action = 'PERMISSION_REVOKED'"));
   }
 
   @Test

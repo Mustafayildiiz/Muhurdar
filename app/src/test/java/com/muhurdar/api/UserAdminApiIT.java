@@ -61,6 +61,7 @@ class UserAdminApiIT {
   }
 
   @Test
+  @Tag("R7")
   void adminCreatesAUserWhoCanSignIn() throws Exception {
     HttpResponse<String> response = create("ece.yildirim", idOf("mgr1"));
 
@@ -99,6 +100,7 @@ class UserAdminApiIT {
     "sec1, 200, 403",
     "auditor1, 200, 403"
   })
+  @Tag("R7")
   void othersCannotManageUsersAndOnlyOversightRolesSeeTheList(
       String username, int listStatus, int writeStatus) throws Exception {
     Long emp2 = idOf("emp2");
@@ -206,6 +208,7 @@ class UserAdminApiIT {
   }
 
   @Test
+  @Tag("R7")
   void newPasswordWorksAndNeverReachesTheAuditLog() throws Exception {
     assertEquals(200, patch("emp1", "{\"password\": \"" + NEW_PASSWORD + "\"}").statusCode());
 
@@ -296,6 +299,7 @@ class UserAdminApiIT {
   }
 
   @Test
+  @Tag("R7")
   void lastActiveAdministratorIsKept() throws Exception {
     // Another administrator who is not active cannot help.
     jdbcTemplate.update(
