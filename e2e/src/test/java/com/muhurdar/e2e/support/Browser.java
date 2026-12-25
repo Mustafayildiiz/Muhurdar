@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.openqa.selenium.By;
 import org.openqa.selenium.OutputType;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -68,13 +69,20 @@ public final class Browser implements AutoCloseable {
   /**
    * Clicks something that leads to another page and waits until that page and its scripts are
    * ready; before that a click could open no dialog.
+   *
+   * <p>The old page is marked, because asking for one of its elements while the browser changes the
+   * page can fail with errors that do not say so.
    */
   public void follow(String testId) {
-    WebElement page = driver.findElement(By.tagName("html"));
+    driver.executeScript("window.e2eOldPage = true");
     click(testId);
-    wait.withMessage(testId + " has not left the page").until(ExpectedConditions.stalenessOf(page));
-    wait.withMessage("The page after " + testId + " is not ready")
-        .until(ignored -> "complete".equals(driver.executeScript("return document.readyState")));
+    new WebDriverWait(driver, TIMEOUT)
+        .ignoring(WebDriverException.class)
+        .withMessage("No new page after " + testId)
+        .until(
+            ignored ->
+                driver.executeScript(
+                    "return !window.e2eOldPage && document.readyState === 'complete'"));
   }
 
   public void type(String testId, String text) {
