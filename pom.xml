@@ -35,7 +35,8 @@
     <checkstyle.version>14.5.0</checkstyle.version>
     <jacoco.version>0.8.16</jacoco.version>
 
-    <skipUnitTests>false</skipUnitTests>
+    <skipTests>false</skipTests>
+    <skipUnitTests>${skipTests}</skipUnitTests>
     <skipITs>false</skipITs>
   </properties>
 
