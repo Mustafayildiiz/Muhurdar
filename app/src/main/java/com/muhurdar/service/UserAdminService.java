@@ -45,6 +45,8 @@ public class UserAdminService {
 
   static final int LOOKUP_LIMIT = 10;
 
+  private static final String LAST_ADMIN = "LAST_ADMIN";
+
   private static final String ENTITY_TYPE = "USER";
   private static final String ACTIVE = "active";
   private static final String FULL_NAME = "fullName";
@@ -188,10 +190,7 @@ public class UserAdminService {
   @Transactional
   public UserResponse update(Long id, UserUpdateRequest request) {
     currentUser.requireAnyRole(Role.ADMIN);
-    // Before the row lock: the other order could deadlock with a parallel hierarchy change.
-    if (request.managerId() != null) {
-      userRepository.lockManagerHierarchy();
-    }
+    lockShared(request.managerId() != null, Boolean.FALSE.equals(request.active()));
     User user = changeableUser(id);
 
     Map<String, Object> before = snapshot(user);
@@ -215,6 +214,9 @@ public class UserAdminService {
 
     boolean activityChanged = request.active() != null && request.active() != user.isActive();
     if (activityChanged) {
+      if (!request.active()) {
+        requireAnotherAdministrator(user, ACTIVE);
+      }
       changeActivity(user, request.active());
     }
     if (detailsChanged || activityChanged) {
@@ -226,6 +228,8 @@ public class UserAdminService {
   /** Saves the details and the roles together: when one is rejected, neither is stored. */
   @Transactional
   public UserResponse update(Long id, UserUpdateRequest request, Set<Role> roles) {
+    currentUser.requireAnyRole(Role.ADMIN);
+    lockShared(request.managerId() != null, true);
     update(id, request);
     return changeRoles(id, roles);
   }
@@ -238,11 +242,15 @@ public class UserAdminService {
   @Transactional
   public UserResponse changeRoles(Long id, Set<Role> roles) {
     currentUser.requireAnyRole(Role.ADMIN);
+    lockShared(false, !roles.contains(Role.ADMIN));
     User user = changeableUser(id);
     List<Role> before = UserResponse.from(user).roles();
     if (!roles.equals(Set.copyOf(before))) {
       if (addsApproverRole(before, roles) && id.equals(currentUser.require().getId())) {
         throw new BusinessException(ErrorCode.ADMIN_SELF_APPROVER_ROLE);
+      }
+      if (!roles.contains(Role.ADMIN)) {
+        requireAnotherAdministrator(user, ROLES);
       }
       user.setRoles(new HashSet<>(roleRepository.findByNameIn(roles)));
       user.setUpdatedAt(clock.instant());
@@ -254,6 +262,20 @@ public class UserAdminService {
           Map.of(ROLES, roles.stream().sorted().map(Role::name).toList()));
     }
     return UserResponse.from(user);
+  }
+
+  /**
+   * Refuses to take away the last active administrator: nobody could manage users any more.
+   *
+   * @param field the input that would do it
+   */
+  private void requireAnotherAdministrator(User user, String field) {
+    if (!user.isActive() || !UserResponse.from(user).roles().contains(Role.ADMIN)) {
+      return;
+    }
+    if (userRepository.findOtherActiveUsersWithRole(Role.ADMIN, user.getId()).isEmpty()) {
+      throw new InvalidFieldException(field, LAST_ADMIN);
+    }
   }
 
   private static boolean addsApproverRole(List<Role> before, Set<Role> after) {
@@ -270,6 +292,16 @@ public class UserAdminService {
     }
     userRepository.countUsersByRole().forEach(count -> counts.put(count.role(), count.users()));
     return counts;
+  }
+
+  /** Always in this order and before the row of the user; otherwise two changes could deadlock. */
+  private void lockShared(boolean hierarchy, boolean administrators) {
+    if (hierarchy) {
+      userRepository.lockManagerHierarchy();
+    }
+    if (administrators) {
+      userRepository.lockAdministrators();
+    }
   }
 
   /** Locks the user for a change; demo accounts are shared and stay as they are. */

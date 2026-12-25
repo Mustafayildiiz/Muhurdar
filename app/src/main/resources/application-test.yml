@@ -1,7 +1,8 @@
 muhurdar:
   jobs:
-    # Tests start the job themselves; it must not run between two steps of a test.
+    # Tests start the jobs themselves; none must run between two steps of a test.
     expiry-cron: "-"
+    reassignment-cron: "-"
   seed:
     password: Muhurdar123
 

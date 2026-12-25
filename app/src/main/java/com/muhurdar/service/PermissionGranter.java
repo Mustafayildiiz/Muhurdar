@@ -37,9 +37,10 @@ class PermissionGranter {
   static final String GRANTED = "access.note.granted";
   static final String CONFLICT = "access.note.conflict";
   static final String TOO_LATE = "access.note.too_late";
+  static final String INACTIVE = "access.note.inactive";
 
   /** Message keys of the result notes. */
-  static final List<String> NOTES = List.of(GRANTED, CONFLICT, TOO_LATE);
+  static final List<String> NOTES = List.of(GRANTED, CONFLICT, TOO_LATE, INACTIVE);
 
   static final String ENTITY_TYPE = "USER_PERMISSION";
 
@@ -75,8 +76,9 @@ class PermissionGranter {
   }
 
   /**
-   * Grants the permission of an approved request, unless the target user has got one that excludes
-   * it (R8) or the requested period is over; then the record ends without a permission.
+   * Grants the permission of an approved request, unless the target user has been deactivated or
+   * has got one that excludes it (R8), or the requested period is over; then the record ends
+   * without a permission.
    */
   void grant(Change change, Instant now) {
     AccessRequestDetail request =
@@ -96,17 +98,23 @@ class PermissionGranter {
     Optional<Permission> conflict = sodPolicy.conflictOf(target, permission, now);
     Instant validUntil =
         durationPolicy.expiryOf(request.getValidUntil(), change.getRiskLevel(), now);
-    if (conflict.isPresent() || !validUntil.isAfter(now)) {
+    String obstacle = null;
+    // Asked again: the user may have been loaded before a parallel deactivation.
+    if (!userRepository.existsByIdAndActiveTrue(target.getId())) {
+      obstacle = INACTIVE;
+    } else if (conflict.isPresent()) {
+      obstacle = CONFLICT;
+    } else if (!validUntil.isAfter(now)) {
+      obstacle = TOO_LATE;
+    }
+    if (obstacle != null) {
       conflict.ifPresent(held -> event.put("conflictingPermissionId", held.getId()));
       event.put(ChangeTransitions.CHANGE_ID, change.getId());
       auditService.recordSystem(
           AuditAction.PERMISSION_GRANT_FAILED, ENTITY_TYPE, null, null, event);
-      close(
-          change,
-          Outcome.FAILED_ROLLED_BACK,
-          conflict.isPresent() ? CONFLICT : TOO_LATE,
-          permission,
-          now);
+      close(change, Outcome.FAILED_ROLLED_BACK, obstacle, permission, now);
+      eventPublisher.publishEvent(
+          new PermissionGrantFailedEvent(change.getId(), permission.getCode()));
       return;
     }
 

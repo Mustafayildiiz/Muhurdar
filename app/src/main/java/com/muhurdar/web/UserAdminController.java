@@ -46,12 +46,22 @@ public class UserAdminController {
   static final FormTexts TEXTS =
       new FormTexts(
           Map.of(
-              "fullName", "users.error.full_name",
-              "username", "users.error.username",
-              "password", "users.error.password",
-              "managerId", "users.error.manager",
-              "roles", "users.error.roles",
-              "locale", "users.error.locale"),
+              "fullName",
+              "users.error.full_name",
+              "username",
+              "users.error.username",
+              "password",
+              "users.error.password",
+              "managerId",
+              "users.error.manager",
+              "roles",
+              "users.error.roles",
+              "roles.LAST_ADMIN",
+              "users.error.last_admin",
+              "active",
+              "users.error.last_admin",
+              "locale",
+              "users.error.locale"),
           Map.of(
               ErrorCode.MANAGER_CYCLE, new FieldText("managerId", "users.error.manager_cycle"),
               ErrorCode.USERNAME_TAKEN, new FieldText("username", "users.error.username_taken"),
