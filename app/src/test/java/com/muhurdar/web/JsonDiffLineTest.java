@@ -51,4 +51,9 @@ class JsonDiffLineTest {
         .map(line -> line.kind() + (line.sign().isEmpty() ? " " : line.sign()) + line.text())
         .toList();
   }
+
+  @Test
+  void brokenOnPurpose() {
+    org.junit.jupiter.api.Assertions.fail("Trial for issue 23");
+  }
 }
