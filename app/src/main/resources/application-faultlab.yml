@@ -1,6 +1,9 @@
 muhurdar:
   faultlab:
     enabled: true
+  plan-review:
+    # The test agent must not depend on a model, even if a key is around.
+    gemini-key: ""
   seed:
     password: Muhurdar123
 

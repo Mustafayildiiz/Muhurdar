@@ -35,6 +35,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,9 @@ public class ChangeService {
   /** Later dates are typing errors, and the database could not store all of them. */
   private static final int MAX_YEAR = 9999;
 
+  private static final Set<ChangeStatus> REVIEWED =
+      EnumSet.of(ChangeStatus.DRAFT, ChangeStatus.PENDING_APPROVAL, ChangeStatus.APPROVED);
+
   private static final Set<String> SORTABLE_FIELDS = Set.of("id", "createdAt", UPDATED_AT);
 
   private final CurrentUser currentUser;
@@ -79,6 +83,7 @@ public class ChangeService {
   private final ChangeTransitions transitions;
   private final ChangeMapper mapper;
   private final AuditService auditService;
+  private final PlanReviewService planReviewService;
   private final Clock clock;
 
   public ChangeService(
@@ -92,6 +97,7 @@ public class ChangeService {
       ChangeTransitions transitions,
       ChangeMapper mapper,
       AuditService auditService,
+      PlanReviewService planReviewService,
       Clock clock) {
     this.currentUser = currentUser;
     this.changeRepository = changeRepository;
@@ -103,6 +109,7 @@ public class ChangeService {
     this.transitions = transitions;
     this.mapper = mapper;
     this.auditService = auditService;
+    this.planReviewService = planReviewService;
     this.clock = clock;
   }
 
@@ -423,7 +430,14 @@ public class ChangeService {
         steps,
         plannedAtPassed,
         actionService.allowedActions(change, steps, user),
-        List.of());
+        planWarnings(change, systemChange));
+  }
+
+  /** Only as long as the plan can still be changed; later nobody can do anything about them. */
+  private List<String> planWarnings(Change change, SystemChangeDetail systemChange) {
+    return systemChange != null && REVIEWED.contains(change.getStatus())
+        ? planReviewService.warnings(systemChange.getSteps(), systemChange.getBackoutPlan())
+        : List.of();
   }
 
   private static Map<String, Object> snapshot(Change change, SystemChangeDetail detail) {
