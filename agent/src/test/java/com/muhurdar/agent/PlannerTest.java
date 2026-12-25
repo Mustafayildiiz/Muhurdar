@@ -11,6 +11,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 class PlannerTest {
 
@@ -74,6 +78,17 @@ class PlannerTest {
             .toString());
   }
 
+  /** Gemini answers 400 to limits of nested lists: "too many states for serving". */
+  @Test
+  void schemaForTheModelLimitsNoList() {
+    StubLlm llm = new StubLlm(VALID);
+
+    plan(llm);
+
+    String schema = llm.requests.getFirst().schema().toString();
+    assertFalse(schema.contains("minItems") || schema.contains("maxItems"), schema);
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
@@ -111,6 +126,23 @@ class PlannerTest {
 
     assertEquals(1, plan(llm).size());
     assertEquals(2, llm.requests.size());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 16})
+  void scenarioWithTooFewOrTooManyStepsIsRefused(int steps) {
+    ObjectNode plan = (ObjectNode) Replay.JSON.readTree(VALID);
+    ArrayNode list = (ArrayNode) plan.at("/scenarios/0/steps");
+    JsonNode step = list.remove(0);
+    for (int i = 0; i < steps; i++) {
+      list.add(step);
+    }
+    StubLlm llm = new StubLlm(plan.toString(), VALID);
+
+    assertEquals(1, plan(llm).size());
+
+    assertEquals(2, llm.requests.size());
+    assertTrue(llm.requests.get(1).input().contains("1 to 15 steps, not " + steps));
   }
 
   @Test

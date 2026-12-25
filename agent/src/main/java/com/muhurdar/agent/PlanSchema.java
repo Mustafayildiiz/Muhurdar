@@ -40,14 +40,21 @@ final class PlanSchema {
     properties(scenario).set("name", text());
     properties(scenario).set("rule", oneOf(rules()));
     properties(scenario).set("description", text());
-    array(scenario, "steps", step).put("minItems", 1).put("maxItems", ScenarioRules.MAX_STEPS);
+    array(scenario, "steps", step);
     json = object("scenarios");
-    array(json, "scenarios", scenario).put("minItems", scenarios).put("maxItems", scenarios);
+    array(json, "scenarios", scenario);
+    // Gemini refuses a schema that limits the length of nested lists. The instructions name the
+    // limits instead, and only the answer is held against them; for steps by ScenarioRules.
+    ObjectNode limited = json.deepCopy();
+    ((ObjectNode) properties(limited).get("scenarios"))
+        .put("minItems", scenarios)
+        .put("maxItems", scenarios);
     schema =
         SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(json.toString(), InputFormat.JSON);
+            .getSchema(limited.toString(), InputFormat.JSON);
   }
 
+  /** For the model: without the number of scenarios and steps. */
   JsonNode json() {
     return json;
   }
