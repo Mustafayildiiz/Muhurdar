@@ -45,6 +45,11 @@ final class Variables {
     this.clock = clock;
   }
 
+  /** Whether the value comes from an answer or the clock and not from the test data. */
+  static boolean isComputed(String name) {
+    return DATE.matcher(name).matches() || ANSWER.matcher(name).matches();
+  }
+
   void remember(int step, JsonNode answer) {
     answers.put(step, answer);
   }

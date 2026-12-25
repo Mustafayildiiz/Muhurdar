@@ -15,7 +15,21 @@
   <name>Muhurdar Agent</name>
   <description>AI test agent module (must not depend on app)</description>
 
+  <properties>
+    <exec.skip>false</exec.skip>
+  </properties>
+
   <dependencies>
+    <dependency>
+      <groupId>com.muhurdar</groupId>
+      <artifactId>muhurdar-llm</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${json-schema-validator.version}</version>
+    </dependency>
     <dependency>
       <groupId>tools.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
@@ -75,6 +89,7 @@
           <arguments>
             <argument>${project.basedir}/scenarios</argument>
             <argument>${project.build.directory}/agent-report</argument>
+            <argument>${project.basedir}/../docs</argument>
           </arguments>
         </configuration>
       </plugin>

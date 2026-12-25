@@ -343,6 +343,23 @@ class DatabaseOracleIT {
   }
 
   @Test
+  void eventsOfTheScenarioAreRead() throws SQLException {
+    oracle.begin(Map.of());
+    assertEquals(List.of(), oracle.events());
+
+    execute(
+        "INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, new_value)"
+            + " VALUES (1, 'CHANGE_UPDATED', 'CHANGE', 2, '{\"title\": \"x\"}')");
+
+    assertEquals(1, oracle.events().size());
+    assertTrue(
+        oracle
+            .events()
+            .getFirst()
+            .endsWith(" emp CHANGE_UPDATED CHANGE 2 new: {\"title\": \"x\"}"));
+  }
+
+  @Test
   void anotherDatabaseIsNoticed() {
     oracle.begin(Map.of("user.emp", json("1"), "permission.CRM.VIEW", json("99")));
     oracle.confirm(json("{\"id\": 1, \"version\": 0, \"status\": \"CLOSED\"}"));

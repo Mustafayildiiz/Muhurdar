@@ -115,6 +115,11 @@ final class ApiClient {
     return ids;
   }
 
+  /** The OpenAPI definition of the application. */
+  JsonNode openApi() {
+    return read("admin1", "/v3/api-docs");
+  }
+
   private JsonNode read(String actor, String path) {
     Answer answer = send(actor, "GET", path, null);
     if (answer.status() != 200) {

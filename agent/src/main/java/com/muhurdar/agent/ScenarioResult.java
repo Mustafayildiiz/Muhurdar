@@ -8,17 +8,28 @@ import tools.jackson.databind.JsonNode;
  * violated is decided by the {@link Oracle} alone.
  *
  * @param notes why the scenario was rejected or could not go on
+ * @param events the audit events of the scenario if it broke a rule, otherwise empty
  */
 public record ScenarioResult(
+    Source source,
     String name,
     String rule,
     String description,
     Outcome outcome,
     List<String> notes,
-    List<StepResult> steps) {
+    List<StepResult> steps,
+    List<String> events) {
 
   public List<Violation> violations() {
     return steps.stream().flatMap(step -> step.violations().stream()).toList();
+  }
+
+  /** Where the scenario comes from. */
+  public enum Source {
+    /** Recorded in the repository. */
+    REPLAY,
+    /** Written by the language model for this run. */
+    PLANNED
   }
 
   /** How the answers compare with the expected ones. */

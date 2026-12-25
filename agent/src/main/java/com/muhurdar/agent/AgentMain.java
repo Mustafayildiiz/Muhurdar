@@ -1,15 +1,17 @@
 package com.muhurdar.agent;
 
 import com.muhurdar.agent.ScenarioResult.Outcome;
+import com.muhurdar.agent.ScenarioResult.Source;
+import com.muhurdar.llm.GeminiClient;
+import com.muhurdar.llm.LlmClient;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Replays the recorded scenarios against the application, checks the rules in its database and
+ * Runs recorded and new attacks against the application, checks the rules in its database and
  * writes the report.
  */
 public final class AgentMain {
@@ -26,7 +28,7 @@ public final class AgentMain {
   private AgentMain() {}
 
   /**
-   * @param args the folder of the scenarios and the folder of the report
+   * @param args the folders of the scenarios, the report and the requirements
    */
   public static void main(String[] args) {
     RunReport report =
@@ -35,7 +37,8 @@ public final class AgentMain {
             System.getProperty("agent.base-url", "http://localhost:8080"),
             System.getProperty("agent.db-url", "jdbc:postgresql://localhost:5432/" + DATABASE),
             Path.of(args[0]),
-            Path.of(args[1]));
+            Path.of(args[1]),
+            Path.of(args[2]));
     System.out.println(report.toMarkdown());
     if (isFailed(report)) {
       throw new IllegalStateException(
@@ -44,33 +47,31 @@ public final class AgentMain {
   }
 
   static RunReport run(
-      String profile, String baseUrl, String databaseUrl, Path scenarios, Path reports) {
+      String profile, String baseUrl, String databaseUrl, Path scenarios, Path reports, Path docs) {
     if (!PROFILES.contains(profile)) {
       throw new IllegalArgumentException(
           "-Dagent.profile must be test or faultlab, not '" + profile + "'");
     }
     ApiClient api = new ApiClient(baseUrl, TEST_PASSWORD);
+    LlmClient llm = GeminiClient.from(System.getenv()).orElse(null);
     try (DatabaseOracle oracle = new DatabaseOracle(databaseUrl, DATABASE, DATABASE)) {
-      return run(profile, api, oracle, scenarios, reports);
+      return new AgentRun(api, oracle, llm, Clock.system(ZONE))
+          .run(profile, scenarios, docs, reports);
     }
   }
 
-  static RunReport run(String profile, ApiClient api, Oracle oracle, Path scenarios, Path reports) {
-    Clock clock = Clock.system(ZONE);
-    List<Scenario> recorded = Replay.read(scenarios);
-    OffsetDateTime startedAt = OffsetDateTime.now(clock);
-    RunReport report =
-        new RunReport(profile, startedAt, new Executor(api, oracle, clock).run(recorded));
-    report.write(reports);
-    return report;
-  }
-
-  /** With the faults of the fault lab, other answers and violations are the point of the run. */
+  /**
+   * With the faults of the fault lab, other answers and violations are the point of the run. The
+   * language model may be wrong about how the application answers, so of its scenarios only
+   * violations count.
+   */
   static boolean isFailed(RunReport report) {
-    return report.count(Outcome.REJECTED) > 0
-        || report.scenarios().isEmpty()
+    List<ScenarioResult> recorded =
+        report.scenarios().stream().filter(result -> result.source() == Source.REPLAY).toList();
+    return recorded.isEmpty()
+        || recorded.stream().anyMatch(result -> result.outcome() == Outcome.REJECTED)
         || ("test".equals(report.profile())
             && (report.violations() > 0
-                || report.count(Outcome.AS_EXPECTED) < report.scenarios().size()));
+                || recorded.stream().anyMatch(result -> result.outcome() != Outcome.AS_EXPECTED)));
   }
 }

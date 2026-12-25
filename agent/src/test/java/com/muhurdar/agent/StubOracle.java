@@ -12,6 +12,7 @@ final class StubOracle implements Oracle {
 
   final Deque<List<Violation>> findings = new ArrayDeque<>();
   final List<String> calls = new ArrayList<>();
+  final List<String> events = new ArrayList<>();
 
   @Override
   public void begin(Map<String, JsonNode> testData) {
@@ -27,5 +28,10 @@ final class StubOracle implements Oracle {
   public List<Violation> findNew() {
     calls.add("find");
     return findings.isEmpty() ? List.of() : findings.poll();
+  }
+
+  @Override
+  public List<String> events() {
+    return List.copyOf(events);
   }
 }

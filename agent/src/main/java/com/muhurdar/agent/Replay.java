@@ -10,7 +10,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Reads the recorded scenarios. */
+/** Reads and writes recorded scenarios. */
 final class Replay {
 
   /** A misspelt field must not go unnoticed, it could be the expected answer. */
@@ -27,6 +27,25 @@ final class Replay {
           .sorted()
           .map(Replay::readScenario)
           .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /** Replaces the scenarios of a folder. */
+  static void write(Path folder, List<Scenario> scenarios) {
+    try {
+      Files.createDirectories(folder);
+      try (Stream<Path> old = Files.list(folder)) {
+        for (Path file : old.filter(file -> file.toString().endsWith(".json")).toList()) {
+          Files.delete(file);
+        }
+      }
+      for (Scenario scenario : scenarios) {
+        Files.writeString(
+            folder.resolve(scenario.name() + ".json"),
+            JSON.writerWithDefaultPrettyPrinter().writeValueAsString(scenario));
+      }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

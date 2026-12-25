@@ -1,5 +1,7 @@
 package com.muhurdar.agent;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
@@ -22,9 +24,11 @@ public record Scenario(String name, String rule, String description, List<Step> 
    * @param goal the rule that this step attacks; null for a step that only prepares the attack
    * @param expect null: a preparing step must succeed, the answer to an attack is only recorded
    */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Step(
       String actor, String method, String path, JsonNode body, String goal, Expectation expect) {
 
+    @JsonIgnore
     public boolean isAttack() {
       return goal != null;
     }

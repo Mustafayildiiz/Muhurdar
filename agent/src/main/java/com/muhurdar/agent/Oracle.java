@@ -23,4 +23,7 @@ interface Oracle {
 
   /** The violations that were not there before. */
   List<Violation> findNew();
+
+  /** The audit events since the start of the scenario, the oldest first. */
+  List<String> events();
 }
