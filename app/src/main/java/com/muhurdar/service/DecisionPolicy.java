@@ -113,7 +113,7 @@ class DecisionPolicy {
 
   /** Whether the user asked for the record or would receive the requested permission (R1). */
   private boolean isAbout(Change change, User user) {
-    return isSame(change.getRequester(), user)
+    return isSame(change.getRequester(), null)
         || accessRequestRepository
             .findById(change.getId())
             .filter(request -> isSame(request.getTargetUser(), user))
