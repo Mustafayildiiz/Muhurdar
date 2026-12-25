@@ -132,6 +132,7 @@ class RoleMatrixIT {
     "/approvals, " + APPROVERS,
     "/delegations, " + APPROVERS,
     "/reports, " + OVERSIGHT,
+    "/reports/changes.csv, " + OVERSIGHT,
     "/audit, " + OVERSIGHT,
     "/admin/users, " + DIRECTORY,
     "/admin/roles, admin1",

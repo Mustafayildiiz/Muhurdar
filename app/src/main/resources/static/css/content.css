@@ -1481,3 +1481,149 @@
   color: var(--md-outcome-success-fg);
   background-color: var(--md-outcome-success-bg);
 }
+
+/* ---- Reports ---- */
+
+/* The gaps show the colour of the borders between the cards. */
+.md-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-lg);
+  background-color: var(--md-border-default);
+}
+
+.md-kpis > div {
+  padding: var(--md-space-4);
+  background-color: var(--md-bg-surface);
+}
+
+.md-kpis dt,
+.md-kpis dd {
+  margin: 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-kpis dt {
+  font-weight: 600;
+}
+
+.md-kpis dt + dd {
+  margin: var(--md-space-2) 0;
+  color: var(--md-text-primary);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+}
+
+.md-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--md-space-5);
+}
+
+.md-chart {
+  display: block;
+  width: 100%;
+  height: 158px;
+  margin-top: var(--md-space-3);
+}
+
+/* The outline keeps the lines of the chart out of the numbers. */
+.md-chart text {
+  fill: var(--md-text-primary);
+  stroke: var(--md-bg-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.md-chart-grid line {
+  stroke: var(--md-border-default);
+}
+
+.md-chart-success {
+  fill: var(--md-outcome-success-fg);
+}
+
+.md-chart-partial {
+  fill: var(--md-outcome-partial-fg);
+}
+
+.md-chart-failed {
+  fill: var(--md-outcome-failed-fg);
+}
+
+.md-chart-line {
+  stroke: var(--md-brand-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.md-chart-point {
+  fill: var(--md-brand-primary);
+}
+
+/* One column for every value, right below it. */
+.md-chart-labels {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  list-style: none;
+}
+
+.md-month-short,
+.md-chart-months-many .md-month-long {
+  display: none;
+}
+
+.md-chart-months-many .md-month-short {
+  display: inline;
+}
+
+.md-chart-note,
+.md-chart-empty {
+  margin: var(--md-space-3) 0 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-chart-empty {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+@media (max-width: 991.98px) {
+  .md-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .md-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .md-month-long {
+    display: none;
+  }
+
+  .md-month-short {
+    display: inline;
+  }
+}
