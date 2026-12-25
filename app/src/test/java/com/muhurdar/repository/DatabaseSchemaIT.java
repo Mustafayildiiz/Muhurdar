@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -274,6 +275,38 @@ class DatabaseSchemaIT {
     assertEquals(
         "Updated title",
         auditLogRepository.findById(auditLog.getId()).orElseThrow().getNewValue().get("title"));
+  }
+
+  @Test
+  @Tag("R4")
+  @Tag("R7")
+  void submittedRevisionsAndAuditEventsCannotBeOverwritten() {
+    Change change = saveChange(saveUser());
+    ChangeRevision revision = new ChangeRevision();
+    revision.setChange(change);
+    revision.setRevision(1);
+    revision.setSnapshot(Map.of("title", "Submitted"));
+    revision.setSubmittedAt(NOW);
+    revision = changeRevisionRepository.saveAndFlush(revision);
+    AuditLog event = new AuditLog();
+    event.setAction(AuditAction.CHANGE_SUBMITTED);
+    event.setEntityType("CHANGE");
+    event.setNewValue(Map.of("revision", 1));
+    event.setCreatedAt(NOW);
+    event = auditLogRepository.save(event);
+
+    revision.setSnapshot(Map.of("title", "Other"));
+    changeRevisionRepository.saveAndFlush(revision);
+    event.setAction(AuditAction.CHANGE_UPDATED);
+    event.setNewValue(Map.of("revision", 2));
+    auditLogRepository.save(event);
+
+    assertEquals(
+        Map.of("title", "Submitted"),
+        changeRevisionRepository.findById(revision.getId()).orElseThrow().getSnapshot());
+    AuditLog stored = auditLogRepository.findById(event.getId()).orElseThrow();
+    assertEquals(AuditAction.CHANGE_SUBMITTED, stored.getAction());
+    assertEquals(Map.of("revision", 1), stored.getNewValue());
   }
 
   private User saveUser() {
