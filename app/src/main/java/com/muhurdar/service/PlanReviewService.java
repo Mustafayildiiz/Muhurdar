@@ -137,7 +137,7 @@ public class PlanReviewService implements DisposableBean {
   }
 
   private void review(Plan plan) {
-    Review review = new Review(List.of(), clock.instant().plus(RETRY_AFTER));
+    Review review = null;
     try {
       review = new Review(warningsOf(client.generate(request(plan))), null);
     } catch (LlmException e) {
@@ -146,6 +146,10 @@ public class PlanReviewService implements DisposableBean {
       // The message may quote the answer and with it the plan, so it stays out of the log.
       LOGGER.warn("A backout plan was not reviewed: {}", e.getClass().getSimpleName());
     } finally {
+      if (review == null) {
+        // Counted from now on: a call that fails may have taken minutes itself.
+        review = new Review(List.of(), clock.instant().plus(RETRY_AFTER));
+      }
       synchronized (this) {
         reviews.put(plan, review);
         running.remove(plan);

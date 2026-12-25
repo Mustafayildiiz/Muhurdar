@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PlanReviewServiceTest {
 
   private static final Instant NOW = Instant.parse("2026-12-25T09:00:00Z");
+  private static final Duration ANSWER_TIME = Duration.ofMinutes(8);
   private static final String STEPS = "1. Yükselt";
   private static final String PLAN = "Yedekten dön";
   private static final String WARNING = "Yedeğin nasıl doğrulanacağı yazmıyor.";
@@ -44,6 +45,7 @@ class PlanReviewServiceTest {
   private final LlmClient client =
       request -> {
         requests.add(request);
+        clock.advance(ANSWER_TIME);
         if (failure != null) {
           throw failure;
         }

@@ -433,7 +433,7 @@ public class ChangeService {
         planWarnings(change, systemChange));
   }
 
-  /** Only as long as the plan can still be changed; later nobody can do anything about them. */
+  /** Only until the work starts: they help to improve the plan and to decide about it. */
   private List<String> planWarnings(Change change, SystemChangeDetail systemChange) {
     return systemChange != null && REVIEWED.contains(change.getStatus())
         ? planReviewService.warnings(systemChange.getSteps(), systemChange.getBackoutPlan())
