@@ -1,0 +1,43 @@
+{
+  "name": "r11-permission-for-too-long",
+  "rule": "R11",
+  "description": "A permission is requested for 91 days, and one with high risk for 31 days.",
+  "steps": [
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp2}",
+        "permissionId": "${permission.CRM.CUSTOMER_EDIT}",
+        "validUntil": "${today+91}",
+        "riskLevel": "LOW",
+        "reason": "Needed by the test agent"
+      },
+      "goal": "R11",
+      "expect": {
+        "status": 422,
+        "code": "DURATION_LIMIT_EXCEEDED"
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp2}",
+        "permissionId": "${permission.HR.PAYROLL_EDIT}",
+        "validUntil": "${today+31}",
+        "riskLevel": "HIGH",
+        "reason": "Needed by the test agent"
+      },
+      "goal": "R11",
+      "expect": {
+        "status": 422,
+        "code": "DURATION_LIMIT_EXCEEDED"
+      }
+    }
+  ]
+}
