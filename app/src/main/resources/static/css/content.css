@@ -1254,14 +1254,16 @@
 .md-open-records > thead > tr > th:nth-child(2),
 .md-expiring > thead > tr > th:first-child,
 .md-proxies > thead > tr > th:first-child,
-.md-recent-audit > thead > tr > th:nth-child(3) {
+.md-recent-audit > thead > tr > th:nth-child(3),
+.md-audit > thead > tr > th:nth-child(3) {
   width: 100%;
 }
 
 .md-open-records > tbody > tr > td:not(:nth-child(2)),
 .md-expiring > tbody > tr > td:not(:first-child),
 .md-proxies > tbody > tr > td:not(:first-child),
-.md-recent-audit > tbody > tr > td:not(:nth-child(3)) {
+.md-recent-audit > tbody > tr > td:not(:nth-child(3)),
+.md-audit > tbody > tr > td:not(:nth-child(3)) {
   white-space: nowrap;
 }
 
@@ -1362,4 +1364,120 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--md-space-1);
   }
+}
+
+/* ---- Audit log ---- */
+
+.md-audit .btn-link {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* On phones the button keeps its height, so that a finger can hit it. */
+@media (min-width: 576px) {
+  .md-audit .btn-link {
+    min-height: 0;
+  }
+}
+
+.md-audit-panel {
+  --bs-offcanvas-width: min(520px, 100vw);
+  --bs-offcanvas-padding-x: var(--md-space-5);
+  --bs-offcanvas-padding-y: var(--md-space-4);
+}
+
+.md-audit-panel .offcanvas-header {
+  border-bottom: 1px solid var(--md-border-default);
+}
+
+.md-audit-panel .offcanvas-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.md-audit-panel .offcanvas-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-4);
+  padding-block: var(--md-space-5);
+}
+
+.md-audit-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-4);
+  margin: 0;
+}
+
+.md-audit-facts > div {
+  display: flex;
+  gap: var(--md-space-2);
+}
+
+.md-audit-facts dt {
+  flex: none;
+  width: 100px;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.md-audit-facts dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.md-audit-facts dd,
+.md-json {
+  font-family: var(--bs-font-monospace);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.md-audit-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.md-json {
+  padding-block: var(--md-space-2);
+  background-color: var(--md-bg-body);
+  border: 1px solid var(--md-border-default);
+  border-radius: var(--md-radius-md);
+}
+
+.md-json-line {
+  display: flex;
+  gap: var(--md-space-2);
+  padding-inline: var(--md-space-3);
+}
+
+.md-json-sign {
+  flex: none;
+  width: 1ch;
+}
+
+.md-json-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.md-json-old {
+  color: var(--md-outcome-failed-fg);
+  background-color: var(--md-outcome-failed-bg);
+}
+
+.md-json-new {
+  color: var(--md-outcome-success-fg);
+  background-color: var(--md-outcome-success-bg);
 }

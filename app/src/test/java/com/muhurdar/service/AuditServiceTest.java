@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.security.CurrentActorProvider;
+import com.muhurdar.dto.AuditFilter;
 import com.muhurdar.model.AuditAction;
 import com.muhurdar.model.AuditLog;
 import com.muhurdar.model.Role;
@@ -123,8 +124,10 @@ class AuditServiceTest {
       BusinessException ex =
           assertThrows(
               BusinessException.class,
-              () -> auditService.search(null, null, null, null, null, null, PageRequest.of(0, 20)));
+              () -> auditService.search(AuditFilter.ofChange(1L), PageRequest.of(0, 20)));
       assertEquals(ErrorCode.ACCESS_DENIED, ex.getErrorCode());
+      BusinessException actors = assertThrows(BusinessException.class, auditService::actors);
+      assertEquals(ErrorCode.ACCESS_DENIED, actors.getErrorCode());
     }
   }
 

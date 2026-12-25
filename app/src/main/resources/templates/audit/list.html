@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/app :: page(title=#{nav.audit}, activeNav='audit', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="md-page-header">
+    <div>
+      <h1 class="md-page-title" th:text="#{nav.audit}" data-testid="page-title"></h1>
+      <p class="md-page-note" th:text="#{audit.read_only}"></p>
+    </div>
+  </div>
+  <div class="md-stack">
+    <form method="get" th:action="@{/audit}" class="md-panel md-filters" role="search"
+          th:aria-label="#{filter.label}">
+      <div>
+        <label class="form-label" for="filter-record" th:text="#{audit.filter.record}"></label>
+        <input id="filter-record" name="record" type="text" class="form-control" maxlength="30"
+               autocomplete="off" th:value="${filter.record}" th:placeholder="#{filter.all}"
+               data-testid="input-filter-record">
+      </div>
+      <div>
+        <label class="form-label" for="filter-user" th:text="#{audit.column.user}"></label>
+        <select id="filter-user" name="user" class="form-select" data-testid="select-filter-user">
+          <option value="" th:text="#{filter.all}"></option>
+          <option th:each="user : ${users}" th:value="${user.id}" th:text="${user.fullName}"
+                  th:selected="${user.id == filter.user}"></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-action" th:text="#{audit.column.action}"></label>
+        <select id="filter-action" name="action" class="form-select"
+                data-testid="select-filter-action">
+          <option value="" th:text="#{filter.all}"></option>
+          <option th:each="option : ${actionOptions}" th:value="${option.value}"
+                  th:text="#{${option.messageKey}}"
+                  th:selected="${option.value == filter.action}"></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="filter-from" th:text="#{changes.filter.from}"></label>
+        <input id="filter-from" name="from" type="date" class="form-control" max="9999-12-31"
+               th:value="${filter.from}" data-testid="input-filter-from">
+      </div>
+      <div>
+        <label class="form-label" for="filter-to" th:text="#{changes.filter.to}"></label>
+        <input id="filter-to" name="to" type="date" class="form-control" max="9999-12-31"
+               th:value="${filter.to}" data-testid="input-filter-to">
+      </div>
+      <button type="submit" class="btn btn-secondary" data-testid="btn-apply-filters">
+        <span class="md-icon md-icon-filter" aria-hidden="true"></span>
+        <span th:text="#{filter.apply}"></span>
+      </button>
+    </form>
+
+    <section th:if="${events.isEmpty()}" class="md-panel md-empty" data-testid="empty-state">
+      <span class="md-empty-icon">
+        <span class="md-icon md-icon-clipboard-list" aria-hidden="true"></span>
+      </span>
+      <h2 class="md-section-title"
+          th:text="${filtered} ? #{audit.empty.title} : #{dashboard.audit.empty}"></h2>
+      <p th:if="${filtered}" th:text="#{audit.empty.text}"></p>
+    </section>
+
+    <th:block th:unless="${events.isEmpty()}">
+      <div class="md-table-panel md-table-scroll">
+        <table class="table md-table md-audit" data-testid="tbl-audit">
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="descending">
+                <span class="md-sorted">
+                  <span th:text="#{audit.column.time}"></span>
+                  <span class="md-icon md-icon-14 md-icon-arrow-down" aria-hidden="true"></span>
+                </span>
+              </th>
+              <th scope="col" th:text="#{audit.column.user}"></th>
+              <th scope="col" th:text="#{audit.column.action}"></th>
+              <th scope="col" th:text="#{audit.column.record}"></th>
+              <th scope="col" th:text="#{audit.column.detail}"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="event : ${events}" th:data-testid="${'row-audit-' + event.row.id}">
+              <td><time th:replace="~{fragments/change :: date-time(${event.row.time})}"></time></td>
+              <td><th:block th:replace="~{fragments/audit :: actor(${event.row})}"></th:block></td>
+              <td class="md-table-title" th:text="#{${event.row.messageKey}}"></td>
+              <td>
+                <a th:if="${event.row.changeId}" class="md-mono md-record-no"
+                   th:href="@{/changes/{id}(id=${event.row.changeId})}"
+                   th:text="${event.row.displayNo}"></a>
+                <span th:unless="${event.row.changeId}" th:text="#{common.none}"></span>
+              </td>
+              <td>
+                <button type="button" class="btn btn-link" data-bs-toggle="offcanvas"
+                        data-bs-target="#audit-detail" aria-controls="audit-detail"
+                        th:data-testid="${'btn-audit-detail-' + event.row.id}">
+                  <span th:text="#{audit.detail.open}"></span>
+                  <span class="visually-hidden" th:text="#{${event.row.messageKey}}"></span>
+                </button>
+                <!--/* audit.js copies this into the panel. */-->
+                <template>
+                  <dl class="md-audit-facts">
+                    <div>
+                      <dt th:text="#{audit.column.record}"></dt>
+                      <dd th:text="${event.subject}"></dd>
+                    </div>
+                    <div>
+                      <dt th:text="#{audit.column.action}"></dt>
+                      <dd th:text="${event.action}"></dd>
+                    </div>
+                    <div>
+                      <dt th:text="#{audit.column.user}"></dt>
+                      <dd th:text="${event.person != null} ? ${event.person}
+                          : (${event.row.system} ? #{audit.system} : #{common.none})"></dd>
+                    </div>
+                    <div>
+                      <dt th:text="#{audit.column.time}"></dt>
+                      <dd><time th:replace="~{fragments/change :: date-time(${event.row.time})}"></time></dd>
+                    </div>
+                  </dl>
+                  <h3 class="md-audit-heading" th:text="#{audit.detail.values}"></h3>
+                  <p th:if="${event.lines.isEmpty()}" class="form-text m-0"
+                     th:text="#{audit.detail.no_values}"></p>
+                  <th:block th:unless="${event.lines.isEmpty()}">
+                    <div class="md-json" data-testid="audit-json-diff">
+                      <div th:each="line : ${event.lines}" class="md-json-line"
+                           th:classappend="${line.kind.name() == 'OLD'} ? 'md-json-old'
+                               : (${line.kind.name() == 'NEW'} ? 'md-json-new')">
+                        <span class="md-json-sign" th:text="${line.sign}"></span>
+                        <span class="md-json-text" th:text="${line.text}"></span>
+                      </div>
+                    </div>
+                    <p class="form-text m-0" th:text="#{audit.detail.legend}"></p>
+                  </th:block>
+                </template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{audit.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+      <div class="offcanvas offcanvas-end md-audit-panel" id="audit-detail" tabindex="-1"
+           aria-labelledby="audit-detail-title" data-testid="offcanvas-audit-diff">
+        <div class="offcanvas-header">
+          <h2 class="offcanvas-title" id="audit-detail-title" th:text="#{audit.detail.title}"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                  th:aria-label="#{common.close}" data-testid="btn-offcanvas-close"></button>
+        </div>
+        <div class="offcanvas-body"></div>
+      </div>
+      <script th:src="@{/js/audit.js}" defer></script>
+    </th:block>
+  </div>
+</th:block>
+</body>
+</html>

@@ -35,6 +35,11 @@ public record ShellView(
     return mainItems.contains(NavigationItem.CHANGES);
   }
 
+  /** Whether the audit log is open to the user, and with it the audit tab of a record. */
+  public boolean canReadAudit() {
+    return mainItems.contains(NavigationItem.AUDIT);
+  }
+
   private static String initials(String fullName) {
     String[] names = fullName.strip().split("\\s+");
     String first = firstLetter(names[0]);

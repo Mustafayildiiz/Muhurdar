@@ -4,6 +4,7 @@ import com.muhurdar.core.clock.ClockConfig;
 import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.core.security.CurrentActorProvider;
+import com.muhurdar.dto.AuditFilter;
 import com.muhurdar.dto.AuditLogResponse;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.dto.UserRef;
@@ -19,12 +20,14 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.text.Collator;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -45,8 +48,17 @@ import org.springframework.util.StringUtils;
 public class AuditService {
 
   public static final String SYSTEM_FLAG_KEY = "system";
+
+  /** Names under which the new values of an event refer to a record (docs/13). */
+  public static final List<String> CHANGE_KEYS = List.of("changeId", "revokeChangeId");
+
   private static final int MAX_PAGE_SIZE = 100;
-  private static final Set<String> SORTABLE_FIELDS = Set.of("id", "createdAt", "action");
+  private static final String ID = "id";
+  private static final String CREATED_AT = "createdAt";
+  private static final String ENTITY_TYPE = "entityType";
+  private static final String ENTITY_ID = "entityId";
+  private static final Set<String> SORTABLE_FIELDS = Set.of(ID, CREATED_AT, "action");
+  private static final Locale TURKISH = Locale.of("tr");
 
   private final AuditLogRepository auditLogRepository;
   private final EntityManager entityManager;
@@ -100,26 +112,18 @@ public class AuditService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<AuditLogResponse> search(
-      String entityType,
-      Long entityId,
-      Long actorId,
-      AuditAction action,
-      Instant from,
-      Instant to,
-      Pageable pageable) {
-    Set<Role> roles = currentActorProvider.currentRoles();
-    if (!roles.contains(Role.SECURITY) && !roles.contains(Role.AUDITOR)) {
-      throw new BusinessException(ErrorCode.ACCESS_DENIED);
-    }
+  public PageResponse<AuditLogResponse> search(AuditFilter filter, Pageable pageable) {
+    requireReader();
     int pageSize = clampPageSize(pageable.getPageSize());
-    Pageable bounded = PageRequest.of(pageable.getPageNumber(), pageSize, pageable.getSort());
+    // A query offset is an int; pages that far out are empty anyway.
+    int pageNumber = Math.min(pageable.getPageNumber(), Integer.MAX_VALUE / pageSize);
+    Pageable bounded = PageRequest.of(pageNumber, pageSize, pageable.getSort());
 
     CriteriaBuilder cb = entityManager.getCriteriaBuilder();
 
     CriteriaQuery<AuditLog> dataQuery = cb.createQuery(AuditLog.class);
     Root<AuditLog> dataRoot = dataQuery.from(AuditLog.class);
-    dataQuery.where(buildPredicates(cb, dataRoot, entityType, entityId, actorId, action, from, to));
+    dataQuery.where(buildPredicates(cb, dataRoot, filter));
     dataQuery.orderBy(buildOrders(cb, dataRoot, bounded.getSort()));
     TypedQuery<AuditLog> typedQuery = entityManager.createQuery(dataQuery);
     typedQuery.setFirstResult((int) bounded.getOffset());
@@ -130,12 +134,28 @@ public class AuditService {
     CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
     Root<AuditLog> countRoot = countQuery.from(AuditLog.class);
     countQuery.select(cb.count(countRoot));
-    countQuery.where(
-        buildPredicates(cb, countRoot, entityType, entityId, actorId, action, from, to));
+    countQuery.where(buildPredicates(cb, countRoot, filter));
     long total = entityManager.createQuery(countQuery).getSingleResult();
 
     Page<AuditLogResponse> page = new PageImpl<>(content, bounded, total);
     return PageResponse.from(page);
+  }
+
+  /** Everybody who can be the actor of an event, also people who have left. */
+  @Transactional(readOnly = true)
+  public List<UserRef> actors() {
+    requireReader();
+    return entityManager.createQuery("select u from User u", User.class).getResultList().stream()
+        .map(UserRef::from)
+        .sorted(Comparator.comparing(UserRef::fullName, Collator.getInstance(TURKISH)))
+        .toList();
+  }
+
+  private void requireReader() {
+    Set<Role> roles = currentActorProvider.currentRoles();
+    if (!roles.contains(Role.SECURITY) && !roles.contains(Role.AUDITOR)) {
+      throw new BusinessException(ErrorCode.ACCESS_DENIED);
+    }
   }
 
   static int clampPageSize(int requestedSize) {
@@ -143,34 +163,50 @@ public class AuditService {
   }
 
   private static Predicate[] buildPredicates(
-      CriteriaBuilder cb,
-      Root<AuditLog> root,
-      String entityType,
-      Long entityId,
-      Long actorId,
-      AuditAction action,
-      Instant from,
-      Instant to) {
+      CriteriaBuilder cb, Root<AuditLog> root, AuditFilter filter) {
     List<Predicate> predicates = new ArrayList<>();
-    if (StringUtils.hasText(entityType)) {
-      predicates.add(cb.equal(root.get("entityType"), entityType));
+    if (StringUtils.hasText(filter.entityType())) {
+      predicates.add(cb.equal(root.get(ENTITY_TYPE), filter.entityType()));
     }
-    if (entityId != null) {
-      predicates.add(cb.equal(root.get("entityId"), entityId));
+    if (filter.entityId() != null) {
+      predicates.add(cb.equal(root.get(ENTITY_ID), filter.entityId()));
     }
-    if (actorId != null) {
-      predicates.add(cb.equal(root.get("actor").get("id"), actorId));
+    if (filter.changeId() != null) {
+      predicates.add(isAbout(cb, root, filter.changeId()));
     }
-    if (action != null) {
-      predicates.add(cb.equal(root.get("action"), action));
+    if (filter.actorId() != null) {
+      predicates.add(cb.equal(root.get("actor").get("id"), filter.actorId()));
     }
-    if (from != null) {
-      predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
+    if (filter.action() != null) {
+      predicates.add(cb.equal(root.get("action"), filter.action()));
     }
-    if (to != null) {
-      predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), to));
+    if (filter.from() != null) {
+      predicates.add(cb.greaterThanOrEqualTo(root.get(CREATED_AT), filter.from()));
+    }
+    if (filter.to() != null) {
+      predicates.add(cb.lessThanOrEqualTo(root.get(CREATED_AT), filter.to()));
     }
     return predicates.toArray(Predicate[]::new);
+  }
+
+  /** Events of the record itself, or of another entity whose new values name the record. */
+  private static Predicate isAbout(CriteriaBuilder cb, Root<AuditLog> root, Long changeId) {
+    Predicate ofChange = cb.equal(root.get(ENTITY_TYPE), ChangeService.ENTITY_TYPE);
+    Predicate[] named =
+        CHANGE_KEYS.stream()
+            .map(
+                key ->
+                    cb.equal(
+                        cb.function(
+                            "jsonb_extract_path_text",
+                            String.class,
+                            root.get("newValue"),
+                            cb.literal(key)),
+                        changeId.toString()))
+            .toArray(Predicate[]::new);
+    return cb.or(
+        cb.and(ofChange, cb.equal(root.get(ENTITY_ID), changeId)),
+        cb.and(cb.not(ofChange), cb.or(named)));
   }
 
   private static List<Order> buildOrders(CriteriaBuilder cb, Root<AuditLog> root, Sort sort) {
@@ -184,7 +220,11 @@ public class AuditService {
       }
     }
     if (orders.isEmpty()) {
-      orders.add(cb.desc(root.get("createdAt")));
+      orders.add(cb.desc(root.get(CREATED_AT)));
+    }
+    if (sort.getOrderFor(ID) == null) {
+      // Events of one transaction may have the same time; pages need a fixed order.
+      orders.add(orders.getLast().isAscending() ? cb.asc(root.get(ID)) : cb.desc(root.get(ID)));
     }
     return orders;
   }

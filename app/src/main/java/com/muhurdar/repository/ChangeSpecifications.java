@@ -87,19 +87,23 @@ public final class ChangeSpecifications {
 
   /** Finds the text in the title, or the record by its number: "CHG-12", "chg-12" or "12". */
   public static Specification<Change> matches(String text) {
+    return hasNumber(text).or(titleContains(text));
+  }
+
+  /** The record with the number "CHG-12", "chg-12" or "12"; nothing for any other text. */
+  public static Specification<Change> hasNumber(String text) {
     Matcher number = RECORD_NUMBER.matcher(text);
     if (!number.matches()) {
-      return titleContains(text);
+      return none();
     }
     Specification<Change> byNumber = hasId(Long.valueOf(number.group(2)));
-    if (number.group(1) != null) {
-      byNumber =
-          ChangeType.ofPrefix(number.group(1))
-              .map(ChangeSpecifications::hasType)
-              .map(byNumber::and)
-              .orElseGet(ChangeSpecifications::none);
+    if (number.group(1) == null) {
+      return byNumber;
     }
-    return byNumber.or(titleContains(text));
+    return ChangeType.ofPrefix(number.group(1))
+        .map(ChangeSpecifications::hasType)
+        .map(byNumber::and)
+        .orElseGet(ChangeSpecifications::none);
   }
 
   public static Specification<Change> none() {

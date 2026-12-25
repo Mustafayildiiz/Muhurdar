@@ -1,5 +1,6 @@
 package com.muhurdar.api;
 
+import com.muhurdar.dto.AuditFilter;
 import com.muhurdar.dto.AuditLogResponse;
 import com.muhurdar.dto.PageResponse;
 import com.muhurdar.model.AuditAction;
@@ -38,12 +39,14 @@ public class AuditController {
       @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
           Pageable pageable) {
     return auditService.search(
-        entityType,
-        entityId,
-        actorId,
-        action,
-        from == null ? null : from.toInstant(),
-        to == null ? null : to.toInstant(),
+        new AuditFilter(
+            entityType,
+            entityId,
+            null,
+            actorId,
+            action,
+            from == null ? null : from.toInstant(),
+            to == null ? null : to.toInstant()),
         pageable);
   }
 }
