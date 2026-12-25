@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.muhurdar.model.AuditAction;
 import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.NotificationType;
@@ -117,6 +118,9 @@ class TemplateTextsTest {
     }
     for (NotificationType type : NotificationType.values()) {
       keys.add(type.messageKey());
+    }
+    for (AuditAction action : AuditAction.values()) {
+      keys.add(AuditRow.messageKeyOf(action));
     }
     for (TimelineStep.State state : TimelineStep.State.values()) {
       keys.add(state.getMessageKey());

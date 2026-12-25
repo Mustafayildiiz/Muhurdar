@@ -3,7 +3,8 @@
 <body>
 <!--/* Confirms that a permission is taken back. action: address, holder: name of the user who has
      it, permission: UserPermissionResponse, input: AccessRevocationRequest that was refused, with
-     which the dialog opens again. */-->
+     which the dialog opens again. A page with several permissions has js/dialog.js fill in the one
+     of the button. */-->
 <div th:fragment="dialog(action, holder, permission, input)" class="modal fade" id="modal-revoke"
      tabindex="-1" aria-labelledby="modal-revoke-title" aria-hidden="true" data-dialog
      th:data-dialog-open="${input != null} ? 'true'" data-testid="modal-revoke">
@@ -18,11 +19,12 @@
           </div>
           <div>
             <dt th:text="#{changes.permission}"></dt>
-            <dd th:text="${permission.permission().code()}" data-testid="revoke-permission"></dd>
+            <dd th:text="${permission.permission().code()}" data-dialog-text="permission"
+                data-testid="revoke-permission"></dd>
           </div>
           <div>
             <dt th:text="#{access.revoke.ends}"></dt>
-            <dd data-testid="revoke-valid-until">
+            <dd data-dialog-text="end" data-testid="revoke-valid-until">
               <time th:replace="~{fragments/change :: date-time(${permission.validUntil()})}"></time>
             </dd>
           </div>

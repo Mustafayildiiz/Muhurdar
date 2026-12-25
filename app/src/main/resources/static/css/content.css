@@ -1240,3 +1240,126 @@
   background-color: currentcolor;
   content: "";
 }
+
+/* ---- Dashboard ---- */
+
+/* Two sections next to each other where there is room for their tables. */
+@media (min-width: 1200px) {
+  .md-stack-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.md-open-records > thead > tr > th:nth-child(2),
+.md-expiring > thead > tr > th:first-child,
+.md-proxies > thead > tr > th:first-child,
+.md-recent-audit > thead > tr > th:nth-child(3) {
+  width: 100%;
+}
+
+.md-open-records > tbody > tr > td:not(:nth-child(2)),
+.md-expiring > tbody > tr > td:not(:first-child),
+.md-proxies > tbody > tr > td:not(:first-child),
+.md-recent-audit > tbody > tr > td:not(:nth-child(3)) {
+  white-space: nowrap;
+}
+
+.md-counts,
+.md-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-space-3) var(--md-space-4);
+}
+
+.md-counts > li {
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-2);
+}
+
+.md-counts strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.md-bars {
+  display: grid;
+  gap: var(--md-space-3);
+}
+
+.md-bars > li {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+}
+
+.md-bars .badge {
+  justify-self: start;
+}
+
+/* The longest bar fills the track; its number stands in the padding. */
+.md-bar-track {
+  display: flex;
+  align-items: center;
+  max-width: 740px;
+  padding-right: 100px;
+}
+
+.md-bar-track strong {
+  flex: none;
+  margin-left: var(--md-space-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.md-bar {
+  flex: none;
+  border-radius: var(--md-radius-sm);
+}
+
+.md-bar-success {
+  background-color: var(--md-outcome-success-fg);
+}
+
+.md-bar-partial {
+  background-color: var(--md-outcome-partial-fg);
+}
+
+.md-bar-failed {
+  background-color: var(--md-outcome-failed-fg);
+}
+
+@media (max-width: 575.98px) {
+  .md-dashboard-actions {
+    width: 100%;
+  }
+
+  .md-dashboard-actions > .btn {
+    flex: 1 1 auto;
+  }
+
+  /* Cards: number and status side by side, the title below them. */
+  .md-open-records > tbody > tr {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .md-open-records > tbody > tr > td:nth-child(2) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .md-bars > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--md-space-1);
+  }
+}

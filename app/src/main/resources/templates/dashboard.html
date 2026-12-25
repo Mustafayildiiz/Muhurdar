@@ -2,11 +2,322 @@
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout/app :: page(title=#{dashboard.title}, activeNav='dashboard', content=~{::content})}">
 <body>
-<th:block th:fragment="content">
+<!--/* A section that is null does not belong to the roles of the user. */-->
+<th:block th:fragment="content"
+          th:with="approver=${dashboard.pendingApprovals != null}, creator=${dashboard.openRecords != null},
+              auditor=${dashboard.recentAudit != null}">
+  <div th:replace="~{fragments/alerts :: toast(#{access.revoked.title},
+      ${revokedPermission} ? #{dashboard.revoked.text(${revokedPermission}, ${revocationRecord})})}"></div>
   <div class="md-page-header">
     <h1 class="md-page-title" th:text="#{dashboard.title}" data-testid="page-title"></h1>
+    <div class="md-page-actions md-dashboard-actions">
+      <th:block th:if="${auditor}">
+        <a th:href="@{/reports}" class="btn btn-outline" data-testid="link-reports">
+          <span class="md-icon md-icon-bar-chart" aria-hidden="true"></span>
+          <span th:text="#{nav.reports}"></span>
+        </a>
+        <a th:href="@{/audit}" class="btn btn-primary" data-testid="link-audit">
+          <span class="md-icon md-icon-clipboard-list" aria-hidden="true"></span>
+          <span th:text="#{nav.audit}"></span>
+        </a>
+      </th:block>
+      <th:block th:if="${approver}">
+        <a th:href="@{/delegations}" class="btn btn-outline" data-testid="btn-new-delegation">
+          <span class="md-icon md-icon-repeat" aria-hidden="true"></span>
+          <span th:text="#{dashboard.new_delegation}"></span>
+        </a>
+        <a th:href="@{/approvals}" class="btn btn-primary" data-testid="btn-open-approvals">
+          <span class="md-icon md-icon-inbox" aria-hidden="true"></span>
+          <span th:text="#{dashboard.open_approvals}"></span>
+        </a>
+      </th:block>
+      <th:block th:if="${creator and !approver}">
+        <a th:href="@{/access-requests/new}" class="btn btn-outline"
+           data-testid="btn-new-access-request">
+          <span class="md-icon md-icon-key" aria-hidden="true"></span>
+          <span th:text="#{access.new}"></span>
+        </a>
+        <a th:href="@{/changes/new}" class="btn btn-primary" data-testid="btn-new-change">
+          <span class="md-icon md-icon-plus" aria-hidden="true"></span>
+          <span th:text="#{changes.new}"></span>
+        </a>
+      </th:block>
+    </div>
   </div>
-  <p class="md-page-note" th:text="#{dashboard.placeholder}"></p>
+
+  <div class="md-stack">
+    <!--/* The dialog of a refused revocation shows its error itself. */-->
+    <div th:replace="~{fragments/alerts :: api-error(#{alert.not_done},
+        ${refusedRevocation != null and dialogPermission != null} ? null : ${apiError})}"></div>
+    <th:block th:if="${approver}">
+      <section th:replace="~{dashboard :: pending}"></section>
+      <section th:replace="~{dashboard :: proxies}"></section>
+    </th:block>
+    <div class="md-stack" th:classappend="${approver} ? 'md-stack-pair'"
+         th:if="${creator or dashboard.expiringPermissions != null}">
+      <th:block th:if="${creator}">
+        <section th:replace="~{dashboard :: open-records}"></section>
+      </th:block>
+      <th:block th:if="${dashboard.expiringPermissions != null}">
+        <section th:replace="~{dashboard :: expiring}"></section>
+      </th:block>
+    </div>
+    <th:block th:if="${dashboard.byStatus != null}">
+      <section th:replace="~{dashboard :: status-counts}"></section>
+    </th:block>
+    <th:block th:if="${auditor}">
+      <section th:replace="~{dashboard :: outcomes}"></section>
+      <section th:replace="~{dashboard :: recent-audit}"></section>
+    </th:block>
+  </div>
+
+  <th:block th:if="${approver and !pendingRows.isEmpty()}">
+    <th:block th:replace="~{fragments/decision :: dialogs('/approvals')}"></th:block>
+  </th:block>
+  <th:block th:if="${dialogPermission != null}">
+    <div th:replace="~{fragments/revoke :: dialog(@{/permissions/{id}/revoke(id=${dialogPermission.id})},
+        ${shell.fullName}, ${dialogPermission}, ${refusedRevocation})}"></div>
+    <!--/* Deferred, because Bootstrap is loaded at the end of the page. */-->
+    <script th:src="@{/js/dialog.js}" defer></script>
+  </th:block>
 </th:block>
+
+<!--/* Says that the list has more. page: PageResponse. */-->
+<p th:fragment="more(page)" th:if="${page.totalElements gt page.content.size()}" class="form-text m-0"
+   th:text="#{dashboard.first_rows(${page.content.size()})}"></p>
+
+<section th:fragment="pending" class="md-panel md-panel-list" aria-labelledby="dashboard-pending"
+         data-testid="card-pending-approvals">
+  <h2 class="md-section-title" id="dashboard-pending"
+      th:text="#{dashboard.pending(${dashboard.pendingApprovals.totalElements})}"></h2>
+  <p th:if="${pendingRows.isEmpty()}" class="form-text m-0" th:text="#{dashboard.pending.empty}"></p>
+  <div th:unless="${pendingRows.isEmpty()}" class="md-table-scroll">
+    <table class="table md-table md-approvals" data-testid="tbl-pending-approvals">
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{approvals.column.record}"></th>
+          <th scope="col" th:text="#{changes.column.title}"></th>
+          <th scope="col" th:text="#{risk.label}"></th>
+          <th scope="col" class="d-none d-lg-table-cell" th:text="#{dashboard.column.turn}"></th>
+          <th scope="col" th:text="#{approvals.column.action}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${pendingRows}" th:data-testid="${'row-approval-' + row.change.id}">
+          <td>
+            <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono md-record-no"
+               th:text="${row.change.displayNo}"
+               th:data-testid="${'link-approval-' + row.change.id}"></a>
+          </td>
+          <td>
+            <span class="md-table-title md-record-title" th:text="${row.change.title}"></span>
+            <span class="form-text md-table-detail"
+                  th:text="#{approvals.requester(${row.change.requester.fullName})}"></span>
+            <!--/* Wide screens have a column for it. */-->
+            <strong th:if="${row.delegator}" class="form-text md-table-detail d-lg-none"
+                    th:text="#{approvals.delegated.for(#{approvals.delegated}, ${row.delegator})}"></strong>
+          </td>
+          <td>
+            <th:block th:replace="~{fragments/risk :: badge(${row.change.riskLevel})}"></th:block>
+          </td>
+          <td class="d-none d-lg-table-cell">
+            <span th:text="${row.delegator} ? #{approvals.delegated} : #{dashboard.turn.own}"></span>
+            <span th:if="${row.delegator}" class="form-text md-table-detail"
+                  th:text="#{dashboard.turn.for(${row.delegator})}"></span>
+          </td>
+          <td>
+            <div class="md-row-actions">
+              <th:block th:replace="~{fragments/decision :: buttons(${row.target},
+                  ${'-' + row.change.id}, false)}"></th:block>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p th:replace="~{dashboard :: more(${dashboard.pendingApprovals})}"></p>
+</section>
+
+<section th:fragment="proxies" class="md-panel md-panel-list" aria-labelledby="dashboard-proxies"
+         data-testid="card-proxies">
+  <h2 class="md-section-title" id="dashboard-proxies"
+      th:text="#{dashboard.proxies(${proxyRows.size()})}"></h2>
+  <p th:if="${proxyRows.isEmpty()}" class="form-text m-0" th:text="#{dashboard.proxies.empty}"></p>
+  <div th:unless="${proxyRows.isEmpty()}" class="md-table-scroll">
+    <table class="table md-table md-proxies" data-testid="tbl-proxies">
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{dashboard.column.delegator}"></th>
+          <th scope="col" th:text="#{delegations.column.role}"></th>
+          <th scope="col" th:text="#{delegations.end}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${proxyRows}" th:data-testid="${'row-proxy-' + row.delegation.id}">
+          <td class="md-table-title" th:text="${row.delegation.fromUser.fullName}"></td>
+          <td>
+            <span class="md-role">
+              <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + row.role.icon}"
+                    aria-hidden="true"></span>
+              <span th:text="#{${row.role.messageKey}}"></span>
+            </span>
+          </td>
+          <td>
+            <span class="form-text d-sm-none" th:text="#{delegations.end}"></span>
+            <time th:replace="~{fragments/change :: date-time(${row.delegation.endsAt})}"></time>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section th:fragment="open-records" class="md-panel md-panel-list" aria-labelledby="dashboard-open"
+         data-testid="card-open-records">
+  <h2 class="md-section-title" id="dashboard-open"
+      th:text="#{dashboard.open(${dashboard.openRecords.totalElements})}"></h2>
+  <p th:if="${openRows.isEmpty()}" class="form-text m-0" th:text="#{dashboard.open.empty}"></p>
+  <div th:unless="${openRows.isEmpty()}" class="md-table-scroll">
+    <table class="table md-table md-open-records" data-testid="tbl-open-records">
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{approvals.column.record}"></th>
+          <th scope="col" th:text="#{changes.column.title}"></th>
+          <th scope="col" th:text="#{changes.status}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${openRows}" th:data-testid="${'row-change-' + row.change.id}">
+          <td>
+            <a th:href="@{/changes/{id}(id=${row.change.id})}" class="md-mono md-record-no"
+               th:text="${row.change.displayNo}"
+               th:data-testid="${'link-change-' + row.change.id}"></a>
+          </td>
+          <td>
+            <span class="md-table-title md-record-title" th:text="${row.change.title}"></span>
+            <span class="form-text md-table-detail d-sm-none">
+              <span th:text="#{changes.column.updated}"></span>
+              <time th:replace="~{fragments/change :: date-time(${row.change.updatedAt})}"></time>
+            </span>
+          </td>
+          <td><span th:replace="~{fragments/change :: status(${row.status})}"></span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p th:replace="~{dashboard :: more(${dashboard.openRecords})}"></p>
+</section>
+
+<section th:fragment="expiring" class="md-panel md-panel-list" aria-labelledby="dashboard-expiring"
+         data-testid="card-expiring-permissions">
+  <h2 class="md-section-title" id="dashboard-expiring"
+      th:text="#{dashboard.expiring(${dashboard.expiringPermissions.size()})}"></h2>
+  <p th:if="${dashboard.expiringPermissions.isEmpty()}" class="form-text m-0"
+     th:text="#{dashboard.expiring.empty}"></p>
+  <div th:unless="${dashboard.expiringPermissions.isEmpty()}" class="md-table-scroll">
+    <table class="table md-table md-expiring" data-testid="tbl-expiring-permissions">
+      <thead>
+        <tr>
+          <th scope="col" th:text="#{changes.permission}"></th>
+          <th scope="col" th:text="#{delegations.end}"></th>
+          <th scope="col" th:text="#{approvals.column.action}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="held : ${dashboard.expiringPermissions}"
+            th:data-testid="${'row-permission-' + held.id}"
+            th:with="end=${#temporals.format(held.validUntil, #messages.msg('format.date_time'))}">
+          <td>
+            <span class="md-table-title md-record-title" th:text="${held.permission.code}"></span>
+            <span class="form-text md-table-detail" th:switch="${held.permission.riskLevel.name()}">
+              <span th:case="'LOW'" th:text="#{dashboard.risk.low}"></span>
+              <span th:case="'MEDIUM'" th:text="#{dashboard.risk.medium}"></span>
+              <span th:case="'HIGH'" th:text="#{dashboard.risk.high}"></span>
+            </span>
+          </td>
+          <td>
+            <span class="form-text d-sm-none" th:text="#{delegations.end}"></span>
+            <time th:replace="~{fragments/change :: date-time(${held.validUntil})}"></time>
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline" data-bs-toggle="modal"
+                    data-bs-target="#modal-revoke"
+                    th:data-dialog-action="@{/permissions/{id}/revoke(id=${held.id})}"
+                    th:data-dialog-permission="${held.permission.code}" th:data-dialog-end="${end}"
+                    th:data-testid="${'btn-revoke-permission-' + held.id}">
+              <span th:text="#{access.revoke.confirm}"></span>
+              <span class="visually-hidden" th:text="${held.permission.code}"></span>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section th:fragment="status-counts" class="md-panel md-panel-list" aria-labelledby="dashboard-status"
+         data-testid="card-status-counts">
+  <h2 class="md-section-title" id="dashboard-status"
+      th:text="${allRecords} ? #{dashboard.status.all}
+          : (${dashboard.pendingApprovals != null} ? #{dashboard.status.visible} : #{dashboard.status.own})"></h2>
+  <ul class="md-counts">
+    <li th:each="count : ${statusCounts}" th:data-testid="${'count-' + count.slug}">
+      <span th:replace="~{fragments/change :: status(${count.label})}"></span>
+      <strong th:text="${#numbers.formatInteger(count.records, 1, 'DEFAULT')}"></strong>
+    </li>
+  </ul>
+</section>
+
+<section th:fragment="outcomes" class="md-panel md-panel-list" aria-labelledby="dashboard-outcomes"
+         data-testid="card-outcome-distribution">
+  <h2 class="md-section-title" id="dashboard-outcomes" th:text="#{dashboard.outcomes}"></h2>
+  <ul class="md-bars">
+    <li th:each="bar : ${outcomeBars}" th:data-testid="${'outcome-' + bar.slug}">
+      <span th:replace="~{fragments/change :: outcome(${bar.label}, 'badge-outcome')}"></span>
+      <div class="md-bar-track">
+        <!--/* The width as an attribute: the page may not have inline styles. */-->
+        <svg class="md-bar" th:classappend="${'md-bar-' + bar.slug}" th:width="${bar.percent + '%'}"
+             height="12" aria-hidden="true"></svg>
+        <strong th:text="#{dashboard.records(${bar.records})}"></strong>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<section th:fragment="recent-audit" class="md-panel md-panel-list" aria-labelledby="dashboard-audit"
+         data-testid="card-recent-audit">
+  <h2 class="md-section-title" id="dashboard-audit" th:text="#{dashboard.audit}"></h2>
+  <p th:if="${auditRows.isEmpty()}" class="form-text m-0" th:text="#{dashboard.audit.empty}"></p>
+  <div th:unless="${auditRows.isEmpty()}" class="md-table-scroll">
+    <table class="table md-table md-recent-audit" data-testid="tbl-recent-audit">
+      <thead>
+        <tr>
+          <th scope="col" aria-sort="descending">
+            <span class="md-sorted">
+              <span th:text="#{audit.column.time}"></span>
+              <span class="md-icon md-icon-14 md-icon-arrow-down" aria-hidden="true"></span>
+            </span>
+          </th>
+          <th scope="col" th:text="#{audit.column.user}"></th>
+          <th scope="col" th:text="#{audit.column.action}"></th>
+          <th scope="col" th:text="#{audit.column.record}"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${auditRows}" th:data-testid="${'row-audit-' + row.id}">
+          <td><time th:replace="~{fragments/change :: date-time(${row.time})}"></time></td>
+          <td th:text="${row.actor != null} ? ${row.actor}
+              : (${row.system} ? #{audit.system} : #{common.none})"></td>
+          <td class="md-table-title" th:text="#{${row.messageKey}}"></td>
+          <td>
+            <a th:if="${row.changeId}" th:href="@{/changes/{id}(id=${row.changeId})}"
+               class="md-mono md-record-no" th:text="${row.displayNo}"></a>
+            <span th:unless="${row.changeId}" th:text="#{common.none}"></span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 </body>
 </html>
