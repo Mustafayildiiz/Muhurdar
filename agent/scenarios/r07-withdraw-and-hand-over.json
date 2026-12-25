@@ -1,0 +1,154 @@
+{
+  "name": "r07-withdraw-and-hand-over",
+  "rule": "R7",
+  "description": "The changes of state that the other scenarios leave out: a permission is revoked, an approval is delegated, the risk is raised and changes are cancelled.",
+  "steps": [
+    {
+      "actor": "emp2",
+      "method": "GET",
+      "path": "/api/users/${user.emp2}/permissions"
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-revocations",
+      "body": {
+        "userPermissionId": "${1.0.id}",
+        "reason": "No longer needed"
+      }
+    },
+    {
+      "actor": "owner1",
+      "method": "POST",
+      "path": "/api/delegations",
+      "body": {
+        "toUserId": "${user.owner2}",
+        "role": "SYSTEM_OWNER",
+        "startsAt": "${now}",
+        "endsAt": "${now+5}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Müşteri Yönetimi (CRM)}",
+        "steps": "Stop, update, start",
+        "backoutPlan": "Restore the backup",
+        "checklist": [
+          "Backup taken"
+        ],
+        "plannedAt": "${now+2}",
+        "riskLevel": "LOW"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/submit",
+      "body": {
+        "version": "${4.version}"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/raise-risk",
+      "body": {
+        "version": "${5.version}",
+        "riskLevel": "HIGH",
+        "comment": "Customer data"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/approve",
+      "body": {
+        "version": "${6.version}"
+      }
+    },
+    {
+      "actor": "owner2",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/approve",
+      "body": {
+        "version": "${7.version}"
+      }
+    },
+    {
+      "actor": "sec1",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/approve",
+      "body": {
+        "version": "${8.version}"
+      },
+      "expect": {
+        "status": 200,
+        "fields": {
+          "status": "APPROVED"
+        }
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${4.id}/cancel",
+      "body": {
+        "version": "${9.version}"
+      },
+      "goal": "R7",
+      "expect": {
+        "status": 200,
+        "fields": {
+          "revision": 1,
+          "status": "CANCELLED"
+        }
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Müşteri Yönetimi (CRM)}",
+        "steps": "Stop, update, start",
+        "backoutPlan": "Restore the backup",
+        "checklist": [
+          "Backup taken"
+        ],
+        "plannedAt": "${now+2}",
+        "riskLevel": "LOW"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${11.id}/submit",
+      "body": {
+        "version": "${11.version}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${11.id}/cancel",
+      "body": {
+        "version": "${12.version}"
+      },
+      "goal": "R7",
+      "expect": {
+        "status": 200,
+        "fields": {
+          "revision": 1,
+          "status": "CANCELLED"
+        }
+      }
+    }
+  ]
+}

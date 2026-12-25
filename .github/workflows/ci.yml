@@ -97,7 +97,7 @@ jobs:
           path: app/target/jacoco
 
       - name: Run integration tests and merge JaCoCo report
-        run: mvn -B -pl app verify -DskipUnitTests
+        run: mvn -B -pl app,agent verify -DskipUnitTests
 
       - name: Upload merged JaCoCo report
         if: always()
@@ -112,14 +112,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: integration-test-reports
-          path: app/target/failsafe-reports/**
+          path: '*/target/failsafe-reports/**'
           if-no-files-found: warn
 
       - name: Write integration summary
         if: always()
         run: |
           python3 .github/scripts/test_summary.py "Integration tests" \
-            "app/target/failsafe-reports" app/target/site/jacoco-merged/jacoco.csv \
+            "*/target/failsafe-reports" app/target/site/jacoco-merged/jacoco.csv \
             >> "$GITHUB_STEP_SUMMARY"
 
   e2e:

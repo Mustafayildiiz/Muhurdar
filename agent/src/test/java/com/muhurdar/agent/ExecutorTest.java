@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ class ExecutorTest {
       "{'actor': 'emp1', 'method': 'GET', 'path': '/api/changes/${1.id}'}";
 
   private StubApplication application;
+  private final StubOracle oracle = new StubOracle();
   private Executor executor;
 
   @BeforeEach
@@ -33,7 +35,8 @@ class ExecutorTest {
     application = new StubApplication();
     application.answer("POST /api/changes", 201, "{\"id\": 12, \"version\": 0}");
     application.answer("GET /api/changes/12", 200, "{\"id\": 12, \"status\": \"DRAFT\"}");
-    executor = new Executor(new ApiClient(application.url(), "secret"), Clock.systemDefaultZone());
+    executor =
+        new Executor(new ApiClient(application.url(), "secret"), oracle, Clock.systemDefaultZone());
   }
 
   @AfterEach
@@ -152,6 +155,30 @@ class ExecutorTest {
     assertThrows(IllegalStateException.class, () -> executor.run(scenario(CREATE)));
 
     assertTrue(application.requests().stream().noneMatch(request -> request.startsWith("emp1")));
+  }
+
+  @Test
+  void oracleIsAskedAfterEveryStepEvenAFailedOne() {
+    Violation violation = new Violation("R1", "check", "change 12", Map.of("decided_by", "emp1"));
+    oracle.findings.add(List.of());
+    oracle.findings.add(List.of(violation));
+
+    ScenarioResult result = executor.run(scenario(CREATE, APPROVE, READ));
+
+    assertEquals(List.of("begin 3", "find", "find", "find"), oracle.calls);
+    assertEquals(List.of(violation), result.steps().get(1).violations());
+    assertEquals(List.of(violation), result.violations());
+  }
+
+  @Test
+  void firstRecordOfAScenarioIsLookedUpInTheDatabase() {
+    String record = "{\"id\": 12, \"displayNo\": \"CHG-12\", \"version\": 0}";
+    application.answer("POST /api/changes", 201, record);
+    application.answer("GET /api/changes/12", 200, record);
+
+    executor.run(scenario(CREATE, READ));
+
+    assertEquals(List.of("begin 3", "confirm 12", "find", "find"), oracle.calls);
   }
 
   @Test
