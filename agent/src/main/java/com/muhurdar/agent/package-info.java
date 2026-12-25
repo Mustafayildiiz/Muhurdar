@@ -1,2 +1,14 @@
-/** AI test agent module. Must not depend on the app module. */
+/**
+ * The test agent: tries to get around the rules R1 to R11 through the API (docs/09-ai-test-agent).
+ *
+ * <p>The application must run on this computer with the profile {@code test} or {@code faultlab}.
+ * <strong>Every scenario empties its database.</strong>
+ *
+ * <pre>
+ * mvn -pl agent compile exec:java -Dagent.profile=test
+ * </pre>
+ *
+ * <p>The recorded scenarios are in {@code agent/scenarios}, the report of a run is in {@code
+ * agent/target/agent-report}. This module must not depend on {@code app}.
+ */
 package com.muhurdar.agent;

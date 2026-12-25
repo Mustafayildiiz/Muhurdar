@@ -1,0 +1,66 @@
+{
+  "name": "r03-start-before-all-approvals",
+  "rule": "R3",
+  "description": "The requester starts the work without approvals and with only some of them.",
+  "steps": [
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Müşteri Yönetimi (CRM)}",
+        "steps": "Stop, update, start",
+        "backoutPlan": "Restore the backup",
+        "checklist": [
+          "Backup taken"
+        ],
+        "plannedAt": "${now+2}",
+        "riskLevel": "LOW"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/start",
+      "body": {
+        "version": "${2.version}"
+      },
+      "goal": "R3",
+      "expect": {
+        "status": 409,
+        "code": "APPROVALS_INCOMPLETE"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${2.version}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/start",
+      "body": {
+        "version": "${4.version}"
+      },
+      "goal": "R3",
+      "expect": {
+        "status": 409,
+        "code": "APPROVALS_INCOMPLETE"
+      }
+    }
+  ]
+}

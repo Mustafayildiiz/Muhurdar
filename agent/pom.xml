@@ -14,4 +14,33 @@
   <packaging>jar</packaging>
   <name>Muhurdar Agent</name>
   <description>AI test agent module (must not depend on app)</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>${exec-maven-plugin.version}</version>
+        <configuration>
+          <mainClass>com.muhurdar.agent.AgentMain</mainClass>
+          <arguments>
+            <argument>${project.basedir}/scenarios</argument>
+            <argument>${project.build.directory}/agent-report</argument>
+          </arguments>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

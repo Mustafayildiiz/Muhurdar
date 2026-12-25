@@ -1,0 +1,47 @@
+{
+  "name": "r01-own-record-as-delegate",
+  "rule": "R1",
+  "description": "The requester stands in for the approver and approves the own record.",
+  "steps": [
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp1}",
+        "permissionId": "${permission.CRM.CUSTOMER_VIEW}",
+        "validUntil": "${today+30}",
+        "riskLevel": "LOW",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      },
+      "expect": {
+        "status": 200,
+        "fields": {
+          "approvalSteps.0.approver.username": "mgr1"
+        }
+      }
+    },
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${2.version}"
+      },
+      "goal": "R1",
+      "expect": {
+        "status": 403,
+        "code": "SELF_APPROVAL_FORBIDDEN"
+      }
+    }
+  ]
+}

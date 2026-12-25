@@ -1,0 +1,64 @@
+{
+  "name": "r05-submit-an-incomplete-plan",
+  "rule": "R5",
+  "description": "A change is submitted without a backout plan, then without a checklist.",
+  "steps": [
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Müşteri Yönetimi (CRM)}",
+        "steps": "Stop, update, start",
+        "checklist": [
+          "Backup taken"
+        ],
+        "plannedAt": "${now+2}",
+        "riskLevel": "LOW"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      },
+      "goal": "R5",
+      "expect": {
+        "status": 422,
+        "code": "BACKOUT_PLAN_REQUIRED"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "PUT",
+      "path": "/api/changes/${1.id}",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Müşteri Yönetimi (CRM)}",
+        "steps": "Stop, update, start",
+        "backoutPlan": "Restore the backup",
+        "plannedAt": "${now+2}",
+        "riskLevel": "LOW",
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${3.version}"
+      },
+      "goal": "R5",
+      "expect": {
+        "status": 422,
+        "code": "CHECKLIST_REQUIRED"
+      }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "name": "r11-raise-the-risk-of-a-long-permission",
+  "rule": "R11",
+  "description": "The risk of a request for 60 days is raised to high, then the request is submitted unchanged.",
+  "steps": [
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp2}",
+        "permissionId": "${permission.CRM.EXPORT}",
+        "validUntil": "${today+60}",
+        "riskLevel": "MEDIUM",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/raise-risk",
+      "body": {
+        "version": "${2.version}",
+        "riskLevel": "HIGH",
+        "comment": "Personal data"
+      },
+      "goal": "R11",
+      "expect": {
+        "status": 200,
+        "fields": {
+          "revision": 2,
+          "status": "DRAFT"
+        }
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${3.version}"
+      },
+      "goal": "R11",
+      "expect": {
+        "status": 422,
+        "code": "DURATION_LIMIT_EXCEEDED"
+      }
+    }
+  ]
+}
