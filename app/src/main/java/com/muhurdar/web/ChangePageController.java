@@ -28,6 +28,7 @@ import com.muhurdar.service.ChangeLifecycleService;
 import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
 import com.muhurdar.service.ChangeSubmissionService;
+import com.muhurdar.service.PlanReviewService;
 import com.muhurdar.service.RiskRaiseService;
 import com.muhurdar.service.TargetSystemService;
 import com.muhurdar.web.FormTexts.FieldText;
@@ -156,6 +157,7 @@ public class ChangePageController {
   private final ChangeRevisionService revisionService;
   private final AccessRevocationService revocationService;
   private final AuditService auditService;
+  private final PlanReviewService planReviewService;
   private final FormHandler formHandler;
 
   public ChangePageController(
@@ -168,6 +170,7 @@ public class ChangePageController {
       ChangeRevisionService revisionService,
       AccessRevocationService revocationService,
       AuditService auditService,
+      PlanReviewService planReviewService,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
@@ -178,6 +181,7 @@ public class ChangePageController {
     this.revisionService = revisionService;
     this.revocationService = revocationService;
     this.auditService = auditService;
+    this.planReviewService = planReviewService;
     this.formHandler = formHandler;
   }
 
@@ -638,6 +642,9 @@ public class ChangePageController {
     model.addAttribute(FORM, form);
     model.addAttribute("systems", targetSystemService.list());
     model.addAttribute("checklistSuggestions", CHECKLIST_SUGGESTIONS);
+    // About the texts in the form: they may differ from the stored ones, or not be stored at all.
+    model.addAttribute(
+        "planWarnings", planReviewService.warnings(form.steps(), form.backoutPlan()));
     return "changes/system-change-form";
   }
 }

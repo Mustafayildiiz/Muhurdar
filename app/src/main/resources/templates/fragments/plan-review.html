@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* What a language model says about the backout plan. No card without a warning. */-->
+<section th:fragment="card(warnings)" class="md-panel md-panel-list md-ai-review"
+         aria-labelledby="ai-review-title" data-testid="card-ai-review">
+  <div>
+    <h2 class="md-section-title" id="ai-review-title" th:text="#{plan_review.title}"></h2>
+    <p class="md-ai-note" th:text="#{plan_review.note}"></p>
+  </div>
+  <ul>
+    <li th:each="warning, row : ${warnings}" th:text="${warning}"
+        th:data-testid="${'ai-warning-' + row.count}"></li>
+  </ul>
+</section>
+</body>
+</html>

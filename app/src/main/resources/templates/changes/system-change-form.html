@@ -200,9 +200,14 @@
         </button>
       </div>
     </form>
-    <aside class="md-panel md-panel-list" aria-labelledby="chain-title">
-      <h2 class="md-section-title" id="chain-title" th:text="#{changes.chain.title}"></h2>
-      <p class="md-panel-text" th:text="#{changes.chain.text}"></p>
+    <aside class="md-aside">
+      <section class="md-panel md-panel-list" aria-labelledby="chain-title">
+        <h2 class="md-section-title" id="chain-title" th:text="#{changes.chain.title}"></h2>
+        <p class="md-panel-text" th:text="#{changes.chain.text}"></p>
+      </section>
+      <th:block th:unless="${planWarnings.isEmpty()}">
+        <section th:replace="~{fragments/plan-review :: card(${planWarnings})}"></section>
+      </th:block>
     </aside>
   </div>
   <script th:src="@{/js/risk-floor.js}"></script>

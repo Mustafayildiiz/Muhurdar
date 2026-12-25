@@ -31,6 +31,7 @@ Bir kez yapılacaklar:
    | `SPRING_DATASOURCE_USERNAME` | Neon kullanıcısı |
    | `SPRING_DATASOURCE_PASSWORD` | Neon parolası |
    | `DEMO_PASSWORD` | Demo hesaplarının parolası |
+   | `GEMINI_API_KEY` | İsteğe bağlı; geri dönüş planı önerilerini açar. Ayarlanırsa kullanıcıların yazdığı adımlar ve geri dönüş planları Google Gemini'ye gönderilir; ücretsiz katmanda Google bunları ürünlerini geliştirmek için kullanabilir. |
 
 5. **GitHub → Settings → Secrets and variables → Actions:** Render'daki "Deploy Hook" adresini `RENDER_DEPLOY_HOOK` adlı *secret*, uygulamanın adresini (`https://….onrender.com`) `APP_URL` adlı *variable* olarak ekleyin.
 

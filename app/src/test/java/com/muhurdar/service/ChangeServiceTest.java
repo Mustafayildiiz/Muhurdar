@@ -82,6 +82,7 @@ class ChangeServiceTest {
   private final TargetSystemRepository systemRepository = mock(TargetSystemRepository.class);
   private final AuditService auditService = mock(AuditService.class);
   private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+  private final PlanReviewService planReviewService = mock(PlanReviewService.class);
   private final ChangeService service =
       new ChangeService(
           currentUser,
@@ -97,6 +98,7 @@ class ChangeServiceTest {
           new ChangeTransitions(changeRepository, auditService, eventPublisher),
           new ChangeMapperImpl(),
           auditService,
+          planReviewService,
           new MutableClock(NOW));
 
   private final User requester = user(1L);

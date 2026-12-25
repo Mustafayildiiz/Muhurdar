@@ -349,6 +349,9 @@
           </th:block>
         </th:block>
       </section>
+      <th:block th:unless="${change.planWarnings.isEmpty()}">
+        <section th:replace="~{fragments/plan-review :: card(${change.planWarnings})}"></section>
+      </th:block>
       <!--/* A new revision that nobody has submitted yet: what was wrong with the one before? */-->
       <th:block th:if="${draft and tab != 'REVISIONS' and change.revision > 1}">
         <section th:replace="~{fragments/revisions :: card(${change.id}, ${revisions}, null)}"></section>

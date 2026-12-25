@@ -37,6 +37,10 @@ server:
         same-site: lax
 
 muhurdar:
+  plan-review:
+    # With a key, the steps and backout plans that users write are sent to Google Gemini.
+    gemini-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:}
   jobs:
     # Once an hour; "-" turns a job off.
     expiry-cron: "0 0 * * * *"

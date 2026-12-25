@@ -1,4 +1,7 @@
 muhurdar:
+  plan-review:
+    # Tests and the test agent must not depend on a model, even if a key is around.
+    gemini-key: ""
   jobs:
     # Tests start the jobs themselves; none must run between two steps of a test.
     expiry-cron: "-"

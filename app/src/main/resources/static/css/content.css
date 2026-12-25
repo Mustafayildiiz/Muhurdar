@@ -1482,6 +1482,31 @@
   background-color: var(--md-outcome-success-bg);
 }
 
+/* ---- Advice of the language model ---- */
+
+.md-ai-review {
+  border-color: var(--md-brand-primary-border);
+}
+
+.md-ai-note {
+  margin: var(--md-space-1) 0 0;
+  color: var(--md-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.md-ai-review ul {
+  display: grid;
+  gap: var(--md-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-ai-review li {
+  overflow-wrap: anywhere;
+}
+
 /* ---- Reports ---- */
 
 /* The gaps show the colour of the borders between the cards. */
