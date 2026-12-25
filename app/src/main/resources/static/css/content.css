@@ -1489,7 +1489,7 @@
 }
 
 .md-ai-note {
-  margin: 0;
+  margin: var(--md-space-1) 0 0;
   color: var(--md-text-secondary);
   font-size: 12px;
   line-height: 18px;
