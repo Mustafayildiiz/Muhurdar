@@ -1,5 +1,7 @@
 # Mühürdar
 
+[![CI](https://github.com/Mustafayildiiz/Muhurdar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mustafayildiiz/Muhurdar/actions/workflows/ci.yml)
+
 Yapay Zekâ Destekli Değişiklik ve Yetki Yönetimi Test Sistemi.
 
 Sistem değişiklikleri ve yetki talepleri açılır, sıralı onaydan geçer, uygulanır ve denetim kaydıyla kapatılır. Bir AI test ajanı, onay ve görevler ayrılığı kurallarını dolanmaya çalışır.

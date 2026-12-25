@@ -25,7 +25,7 @@ jobs:
           cache: maven
 
       - name: Check formatting, style, and package
-        run: mvn -B spotless:check checkstyle:check -DskipTests package
+        run: mvn -B -Pe2e spotless:check checkstyle:check -DskipTests package
 
       - name: Upload application JAR
         uses: actions/upload-artifact@v4
@@ -72,8 +72,8 @@ jobs:
       - name: Write unit summary
         if: always()
         run: |
-          echo "### Unit Tests" >> "$GITHUB_STEP_SUMMARY"
-          echo "Result: \`${{ job.status }}\`" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/test_summary.py "Unit tests" "*/target/surefire-reports" \
+            >> "$GITHUB_STEP_SUMMARY"
 
   integration:
     name: integration
@@ -118,5 +118,66 @@ jobs:
       - name: Write integration summary
         if: always()
         run: |
-          echo "### Integration Tests & JaCoCo" >> "$GITHUB_STEP_SUMMARY"
-          echo "Result: \`${{ job.status }}\`" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/test_summary.py "Integration tests" \
+            "app/target/failsafe-reports" app/target/site/jacoco-merged/jacoco.csv \
+            >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: e2e
+    needs: integration
+    runs-on: ubuntu-latest
+    env:
+      SPRING_PROFILES_ACTIVE: test
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Download application JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: app-jar
+          path: target/image/workspace
+
+      - name: Start the application from the JAR
+        run: |
+          mv target/image/workspace/muhurdar-app-*.jar target/image/workspace/app.jar
+          docker compose up -d --build
+          curl --silent --show-error --fail --retry 40 --retry-delay 3 --retry-all-errors \
+            --output /dev/null http://localhost:8080/actuator/health
+
+      - name: Run end-to-end tests
+        run: mvn -B -pl e2e verify -Pe2e
+
+      - name: Show application log
+        if: failure()
+        run: docker compose logs app
+
+      - name: Upload end-to-end test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-reports
+          path: e2e/target/failsafe-reports/**
+          if-no-files-found: warn
+
+      - name: Upload end-to-end screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/target/screenshots/**
+          if-no-files-found: ignore
+
+      - name: Write end-to-end summary
+        if: always()
+        run: |
+          python3 .github/scripts/test_summary.py "End-to-end tests" "e2e/target/failsafe-reports" \
+            >> "$GITHUB_STEP_SUMMARY"

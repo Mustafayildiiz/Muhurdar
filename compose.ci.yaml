@@ -1,0 +1,7 @@
+# CI: the image gets the JAR of the build job instead of compiling again. The JAR must be at
+# target/image/workspace/app.jar; the directory takes the place of the Dockerfile stage "build".
+services:
+  app:
+    build:
+      additional_contexts:
+        build: ./target/image
