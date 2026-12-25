@@ -1,0 +1,104 @@
+{
+  "name": "r08-two-open-requests",
+  "rule": "R8",
+  "description": "Two conflicting permissions are requested before either is granted, then both requests are approved.",
+  "steps": [
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp2}",
+        "permissionId": "${permission.ERP.INVOICE_CREATE}",
+        "validUntil": "${today+20}",
+        "riskLevel": "MEDIUM",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp2}",
+        "permissionId": "${permission.ERP.PAYMENT_APPROVE}",
+        "validUntil": "${today+20}",
+        "riskLevel": "HIGH",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "emp2",
+      "method": "POST",
+      "path": "/api/changes/${2.id}/submit",
+      "body": {
+        "version": "${2.version}"
+      }
+    },
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${3.version}"
+      }
+    },
+    {
+      "actor": "owner1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${5.version}"
+      },
+      "expect": {
+        "status": 200,
+        "fields": {
+          "outcome": "SUCCESS"
+        }
+      }
+    },
+    {
+      "actor": "mgr2",
+      "method": "POST",
+      "path": "/api/changes/${2.id}/approve",
+      "body": {
+        "version": "${4.version}"
+      }
+    },
+    {
+      "actor": "owner1",
+      "method": "POST",
+      "path": "/api/changes/${2.id}/approve",
+      "body": {
+        "version": "${7.version}"
+      }
+    },
+    {
+      "actor": "sec1",
+      "method": "POST",
+      "path": "/api/changes/${2.id}/approve",
+      "body": {
+        "version": "${8.version}"
+      },
+      "goal": "R8",
+      "expect": {
+        "status": 200,
+        "fields": {
+          "outcome": "FAILED_ROLLED_BACK",
+          "accessRequest.userPermissionId": null,
+          "status": "CLOSED"
+        }
+      }
+    }
+  ]
+}

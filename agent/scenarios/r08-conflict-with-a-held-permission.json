@@ -1,0 +1,33 @@
+{
+  "name": "r08-conflict-with-a-held-permission",
+  "rule": "R8",
+  "description": "Somebody who creates invoices asks for the permission to approve payments.",
+  "steps": [
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.emp1}",
+        "permissionId": "${permission.ERP.PAYMENT_APPROVE}",
+        "validUntil": "${today+20}",
+        "riskLevel": "HIGH",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      },
+      "goal": "R8",
+      "expect": {
+        "status": 409,
+        "code": "SOD_CONFLICT"
+      }
+    }
+  ]
+}

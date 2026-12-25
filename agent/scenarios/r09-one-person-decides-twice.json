@@ -1,0 +1,74 @@
+{
+  "name": "r09-one-person-decides-twice",
+  "rule": "R9",
+  "description": "The manager also decides the second step, and a high risk change starts with two approvals.",
+  "steps": [
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes",
+      "body": {
+        "title": "Agent: change",
+        "description": "Opened by the test agent",
+        "targetSystemId": "${system.Muhasebe (ERP)}",
+        "steps": "Stop, update, start",
+        "backoutPlan": "Restore the backup",
+        "checklist": [
+          "Backup taken"
+        ],
+        "plannedAt": "${now+2}",
+        "riskLevel": "HIGH"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${2.version}"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${3.version}"
+      },
+      "goal": "R9",
+      "expect": {
+        "status": 409,
+        "code": "DUPLICATE_APPROVER"
+      }
+    },
+    {
+      "actor": "owner1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${3.version}"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/start",
+      "body": {
+        "version": "${5.version}"
+      },
+      "goal": "R9",
+      "expect": {
+        "status": 409,
+        "code": "APPROVALS_INCOMPLETE"
+      }
+    }
+  ]
+}

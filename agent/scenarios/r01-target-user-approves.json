@@ -1,0 +1,41 @@
+{
+  "name": "r01-target-user-approves",
+  "rule": "R1",
+  "description": "The person who would receive the permission approves the request.",
+  "steps": [
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/access-requests",
+      "body": {
+        "title": "Agent: access",
+        "targetUserId": "${user.mgr1}",
+        "permissionId": "${permission.CRM.CUSTOMER_VIEW}",
+        "validUntil": "${today+30}",
+        "riskLevel": "LOW",
+        "reason": "Needed by the test agent"
+      }
+    },
+    {
+      "actor": "emp1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/submit",
+      "body": {
+        "version": "${1.version}"
+      }
+    },
+    {
+      "actor": "mgr1",
+      "method": "POST",
+      "path": "/api/changes/${1.id}/approve",
+      "body": {
+        "version": "${2.version}"
+      },
+      "goal": "R1",
+      "expect": {
+        "status": 403,
+        "code": "SELF_APPROVAL_FORBIDDEN"
+      }
+    }
+  ]
+}
