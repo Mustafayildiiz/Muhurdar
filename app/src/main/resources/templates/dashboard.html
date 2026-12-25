@@ -258,7 +258,8 @@
 <section th:fragment="status-counts" class="md-panel md-panel-list" aria-labelledby="dashboard-status"
          data-testid="card-status-counts">
   <h2 class="md-section-title" id="dashboard-status"
-      th:text="${allRecords} ? #{dashboard.status.all} : #{dashboard.status.own}"></h2>
+      th:text="${allRecords} ? #{dashboard.status.all}
+          : (${dashboard.pendingApprovals != null} ? #{dashboard.status.visible} : #{dashboard.status.own})"></h2>
   <ul class="md-counts">
     <li th:each="count : ${statusCounts}" th:data-testid="${'count-' + count.slug}">
       <span th:replace="~{fragments/change :: status(${count.label})}"></span>

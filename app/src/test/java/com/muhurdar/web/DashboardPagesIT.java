@@ -97,7 +97,8 @@ class DashboardPagesIT {
             assertTrue(
                 tag(page, "btn-approve-" + id).contains("\"/approvals/" + id + "/approve\"")),
         () -> assertTrue(has(page, "modal-approve")),
-        () -> assertTrue(page.contains("Kayıtlarımın durumu")),
+        () -> assertTrue(page.contains("src=\"/js/decision")),
+        () -> assertTrue(page.contains("Görebildiğim kayıtların durumu")),
         () -> assertTrue(page.contains("Vekil olduklarım · 0")),
         () -> assertFalse(has(page, "tbl-proxies")));
 
@@ -119,6 +120,7 @@ class DashboardPagesIT {
 
     assertAll(
         () -> assertTrue(page.contains("Açık kayıtlarım · 7")),
+        () -> assertTrue(page.contains("Kayıtlarımın durumu")),
         () -> assertEquals(5, countOf(page, "row-change-")),
         () -> assertTrue(page.contains("İlk 5 kayıt gösteriliyor.")),
         () -> assertTrue(item(page, "count-draft").contains("<strong>7</strong>")),
