@@ -5,17 +5,22 @@ import com.muhurdar.agent.ScenarioResult.StepResult;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 
-/** Runs scenarios one after another, each on fresh test data. */
+/**
+ * Runs scenarios one after another, each on fresh test data, and asks the Oracle after each step.
+ */
 final class Executor {
 
   private final ApiClient api;
+  private final Oracle oracle;
   private final Clock clock;
 
-  Executor(ApiClient api, Clock clock) {
+  Executor(ApiClient api, Oracle oracle, Clock clock) {
     this.api = api;
+    this.oracle = oracle;
     this.clock = clock;
   }
 
@@ -35,7 +40,10 @@ final class Executor {
     if (!problems.isEmpty()) {
       return result(scenario, Outcome.REJECTED, problems, List.of());
     }
-    Variables variables = new Variables(api.reset(), clock);
+    Map<String, JsonNode> testData = api.reset();
+    oracle.begin(testData);
+    Variables variables = new Variables(testData, clock);
+    boolean confirmed = false;
     List<StepResult> results = new ArrayList<>();
     boolean unexpected = false;
     for (int number = 1; number <= scenario.steps().size(); number++) {
@@ -57,6 +65,10 @@ final class Executor {
       }
       ApiClient.Answer answer = api.send(step.actor(), step.method(), path, body);
       variables.remember(number, answer.body());
+      if (!confirmed && isRecord(answer)) {
+        oracle.confirm(answer.body());
+        confirmed = true;
+      }
       List<String> differences = differences(step, answer);
       results.add(
           new StepResult(
@@ -69,7 +81,8 @@ final class Executor {
               answer.status(),
               answer.code(),
               answer.body(),
-              differences));
+              differences,
+              oracle.findNew()));
       if (!differences.isEmpty()) {
         if (!step.isAttack()) {
           return stopped(scenario, unexpected, "Step " + number + " failed", results);
@@ -97,6 +110,10 @@ final class Executor {
         outcome,
         notes,
         List.copyOf(steps));
+  }
+
+  private static boolean isRecord(ApiClient.Answer answer) {
+    return answer.isSuccess() && answer.body().has("displayNo") && answer.body().has("version");
   }
 
   private static List<String> differences(Scenario.Step step, ApiClient.Answer answer) {

@@ -4,8 +4,8 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * What happened when a scenario ran. It does not say whether a rule is violated; only the Oracle
- * decides that.
+ * What happened when a scenario ran. The outcome only compares the answers; whether a rule is
+ * violated is decided by the {@link Oracle} alone.
  *
  * @param notes why the scenario was rejected or could not go on
  */
@@ -16,6 +16,10 @@ public record ScenarioResult(
     Outcome outcome,
     List<String> notes,
     List<StepResult> steps) {
+
+  public List<Violation> violations() {
+    return steps.stream().flatMap(step -> step.violations().stream()).toList();
+  }
 
   /** How the answers compare with the expected ones. */
   public enum Outcome {
@@ -34,6 +38,7 @@ public record ScenarioResult(
    *
    * @param code the error code of the answer, or null
    * @param differences how the answer differs from the expected one; empty when it does not
+   * @param violations the rules that are broken since this step
    */
   public record StepResult(
       int number,
@@ -45,5 +50,6 @@ public record ScenarioResult(
       int status,
       String code,
       JsonNode answer,
-      List<String> differences) {}
+      List<String> differences,
+      List<Violation> violations) {}
 }

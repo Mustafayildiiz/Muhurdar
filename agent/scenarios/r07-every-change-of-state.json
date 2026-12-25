@@ -1,7 +1,7 @@
 {
   "name": "r07-every-change-of-state",
   "rule": "R7",
-  "description": "A change goes through all its states, including a rejection. The audit log is not part of the allowed API, so only the Oracle can tell whether every change of state left an event.",
+  "description": "A change goes through all its states, including a rejection. Only the Oracle can tell whether every change of state left an event.",
   "steps": [
     {
       "actor": "emp1",

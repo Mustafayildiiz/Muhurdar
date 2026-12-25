@@ -5,10 +5,11 @@
  * <strong>Every scenario empties its database.</strong>
  *
  * <pre>
- * mvn -pl agent compile exec:java -Dagent.profile=test
+ * mvn -pl agent compile exec:java "-Dagent.profile=test"
  * </pre>
  *
- * <p>The recorded scenarios are in {@code agent/scenarios}, the report of a run is in {@code
- * agent/target/agent-report}. This module must not depend on {@code app}.
+ * <p>{@code -Dagent.base-url} and {@code -Dagent.db-url} name other addresses than those of
+ * compose.yaml. The recorded scenarios are in {@code agent/scenarios}, the report of a run is in
+ * {@code agent/target/agent-report}. This module must not depend on {@code app}.
  */
 package com.muhurdar.agent;

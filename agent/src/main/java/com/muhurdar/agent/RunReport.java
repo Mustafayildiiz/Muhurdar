@@ -28,6 +28,10 @@ public record RunReport(String profile, OffsetDateTime startedAt, List<ScenarioR
     return scenarios.stream().filter(scenario -> scenario.outcome() == outcome).count();
   }
 
+  long violations() {
+    return scenarios.stream().mapToLong(scenario -> scenario.violations().size()).sum();
+  }
+
   void write(Path folder) {
     try {
       Files.createDirectories(folder);
@@ -45,18 +49,20 @@ public record RunReport(String profile, OffsetDateTime startedAt, List<ScenarioR
     for (Outcome outcome : Outcome.values()) {
       text.append("- ").append(outcome).append(": ").append(count(outcome)).append('\n');
     }
+    text.append("- **Violations: ").append(violations()).append("**\n");
     text.append(
         "\nThe outcome compares answers with the expected ones. "
-            + "It does not decide whether a rule is violated.\n");
-    text.append("\n| Scenario | Rule | Outcome | Steps |\n|---|---|---|---|\n");
+            + "Violations were found in the database.\n");
+    text.append("\n| Scenario | Rule | Outcome | Steps | Violations |\n|---|---|---|---|---|\n");
     for (ScenarioResult scenario : scenarios) {
       text.append(
-          "| %s | %s | %s | %d |%n"
+          "| %s | %s | %s | %d | %d |%n"
               .formatted(
                   cell(scenario.name()),
                   cell(scenario.rule()),
                   scenario.outcome(),
-                  scenario.steps().size()));
+                  scenario.steps().size(),
+                  scenario.violations().size()));
     }
     scenarios.forEach(scenario -> append(text, scenario));
     return text.toString().replace("\r\n", "\n");
@@ -85,6 +91,18 @@ public record RunReport(String profile, OffsetDateTime startedAt, List<ScenarioR
                   step.goal() == null ? "" : step.goal(),
                   step.code() == null ? step.status() : step.status() + " " + cell(step.code()),
                   cell(String.join("; ", step.differences()))));
+    }
+    for (StepResult step : scenario.steps()) {
+      for (Violation violation : step.violations()) {
+        text.append(
+            "%n**%s violated** after step %d: %s, %s %s%n"
+                .formatted(
+                    violation.rule(),
+                    step.number(),
+                    violation.check(),
+                    violation.subject(),
+                    cell(violation.evidence().toString())));
+      }
     }
   }
 

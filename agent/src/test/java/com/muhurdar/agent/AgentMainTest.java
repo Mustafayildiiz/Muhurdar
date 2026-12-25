@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +28,8 @@ class AgentMainTest {
                   "expect": {"status": 200}}]}
       """;
 
+  private static final String NO_DATABASE = "jdbc:postgresql://localhost:1/none";
+
   @TempDir private Path folder;
 
   @Test
@@ -35,19 +38,30 @@ class AgentMainTest {
     Files.writeString(scenarios.resolve("a.json"), SCENARIO);
     try (StubApplication application = new StubApplication()) {
       application.answer("GET /api/changes", 200, "{}");
+      StubOracle oracle = new StubOracle();
+      oracle.findings.add(
+          List.of(new Violation("R3", "check", "change 1", Map.of("status", "APPROVED"))));
 
       RunReport report =
-          AgentMain.run("test", application.url(), scenarios, folder.resolve("report"));
+          AgentMain.run(
+              "test",
+              new ApiClient(application.url(), "secret"),
+              oracle,
+              scenarios,
+              folder.resolve("report"));
 
-      assertFalse(AgentMain.isFailed(report));
+      assertTrue(AgentMain.isFailed(report));
     }
     JsonNode json =
         Replay.JSON.readTree(Files.readString(folder.resolve("report/" + RunReport.JSON_FILE)));
     assertEquals("AS_EXPECTED", json.at("/scenarios/0/outcome").asString());
     assertEquals(200, json.at("/scenarios/0/steps/0/status").asInt());
     String markdown = Files.readString(folder.resolve("report/" + RunReport.MARKDOWN_FILE));
-    assertTrue(markdown.contains("| a | R3 | AS_EXPECTED | 1 |"), markdown);
+    assertTrue(markdown.contains("| a | R3 | AS_EXPECTED | 1 | 1 |"), markdown);
     assertTrue(markdown.contains("x \\| y"), markdown);
+    assertTrue(
+        markdown.contains("**R3 violated** after step 1: check, change 1 {status=APPROVED}"),
+        markdown);
   }
 
   @ParameterizedTest
@@ -55,7 +69,7 @@ class AgentMainTest {
   void otherProfilesAreRefused(String profile) {
     assertThrows(
         IllegalArgumentException.class,
-        () -> AgentMain.run(profile, "http://localhost:1", folder, folder));
+        () -> AgentMain.run(profile, "http://localhost:1", NO_DATABASE, folder, folder));
   }
 
   @ParameterizedTest
@@ -67,7 +81,9 @@ class AgentMainTest {
         "http://192.168.1.10:8080"
       })
   void otherComputersAreRefused(String url) {
-    assertThrows(IllegalArgumentException.class, () -> AgentMain.run("test", url, folder, folder));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> AgentMain.run("test", url, NO_DATABASE, folder, folder));
   }
 
   @Test
@@ -84,11 +100,28 @@ class AgentMainTest {
     assertTrue(AgentMain.isFailed(new RunReport("test", OffsetDateTime.now(), List.of())));
   }
 
-  private static RunReport report(String profile, Outcome outcome) {
-    List<StepResult> steps = List.of();
+  @Test
+  void violationFailsOnlyTheNormalRun() {
+    Violation violation = new Violation("R1", "check", "change 1", Map.of());
+    StepResult step =
+        new StepResult(
+            1, "emp1", "GET", "/", null, null, 200, null, null, List.of(), List.of(violation));
+
+    assertTrue(AgentMain.isFailed(report("test", Outcome.AS_EXPECTED, step)));
+    assertFalse(AgentMain.isFailed(report("faultlab", Outcome.AS_EXPECTED, step)));
+  }
+
+  @Test
+  void missingDatabaseStopsTheRun() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> AgentMain.run("test", "http://localhost:1", NO_DATABASE, folder, folder));
+  }
+
+  private static RunReport report(String profile, Outcome outcome, StepResult... steps) {
     return new RunReport(
         profile,
         OffsetDateTime.now(),
-        List.of(new ScenarioResult("a", "R1", "", outcome, List.of(), steps)));
+        List.of(new ScenarioResult("a", "R1", "", outcome, List.of(), List.of(steps))));
   }
 }
