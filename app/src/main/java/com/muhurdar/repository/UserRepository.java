@@ -24,6 +24,9 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
   /** Key of the PostgreSQL advisory lock that guards the manager hierarchy. */
   long HIERARCHY_LOCK_KEY = 8_001L;
 
+  /** Key of the advisory lock that keeps one administrator. */
+  long ADMINISTRATORS_LOCK_KEY = 8_002L;
+
   Optional<User> findByUsername(String username);
 
   @EntityGraph(attributePaths = "roles")
@@ -51,6 +54,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
   boolean existsByUsername(String username);
 
+  boolean existsByIdAndActiveTrue(Long id);
+
   /** Loads the roles and managers of the users on one page. */
   @EntityGraph(attributePaths = {"roles", "manager"})
   List<User> findWithRolesAndManagerByIdIn(Collection<Long> ids);
@@ -77,6 +82,18 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
           "select cast(pg_advisory_xact_lock(" + UserRepository.HIERARCHY_LOCK_KEY + ") as text)",
       nativeQuery = true)
   String lockManagerHierarchy();
+
+  /**
+   * Makes removals of administrators run one after another until the end of the transaction. Two
+   * administrators could otherwise remove each other at the same time and leave nobody.
+   */
+  @Query(
+      value =
+          "select cast(pg_advisory_xact_lock("
+              + UserRepository.ADMINISTRATORS_LOCK_KEY
+              + ") as text)",
+      nativeQuery = true)
+  String lockAdministrators();
 
   List<User> findByManagerId(Long managerId);
 

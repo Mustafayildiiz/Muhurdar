@@ -38,8 +38,9 @@ server:
 
 muhurdar:
   jobs:
-    # Once an hour; "-" turns the job off.
+    # Once an hour; "-" turns a job off.
     expiry-cron: "0 0 * * * *"
+    reassignment-cron: "0 5 * * * *"
 
 management:
   endpoints:

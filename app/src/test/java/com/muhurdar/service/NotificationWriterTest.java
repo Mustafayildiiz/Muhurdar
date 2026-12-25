@@ -142,6 +142,15 @@ class NotificationWriterTest {
   }
 
   @Test
+  void requesterHearsOfAFailedGrant() {
+    change.setType(ChangeType.ACCESS_REQUEST);
+
+    writer.onFailedGrant(new PermissionGrantFailedEvent(ID, "ERP.REPORT_VIEW"));
+
+    assertEquals(List.of("1 permission_grant_failed ACR-7 ERP.REPORT_VIEW"), written);
+  }
+
+  @Test
   void reassignmentTellsWhetherItIsTheTurn() {
     writer.onReassignment(new StepReassignedEvent(ID, 12L));
     assertEquals(List.of("4 later_step_reassigned CHG-7"), written);

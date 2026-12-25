@@ -22,7 +22,7 @@ public record NotificationRow(NotificationResponse notification, String icon) {
       case APPROVED -> "check-circle";
       case REJECTED -> "x-circle";
       case CANCELLED -> "ban";
-      case RETURNED_FOR_DURATION -> "alert-triangle";
+      case RETURNED_FOR_DURATION, PERMISSION_GRANT_FAILED -> "alert-triangle";
       case PERMISSION_GRANTED -> "key";
       case PERMISSION_REVOKED -> "lock";
       case STEP_REASSIGNED, LATER_STEP_REASSIGNED -> "user-check";

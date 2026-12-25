@@ -127,6 +127,18 @@ public class NotificationWriter {
         granted.getPermission().getCode());
   }
 
+  /** The reason is in the record; the message must not name permissions of the target user. */
+  @EventListener
+  public void onFailedGrant(PermissionGrantFailedEvent event) {
+    Change change = found(changeRepository.findById(event.changeId()));
+    notify(
+        change.getRequester(),
+        change,
+        NotificationType.PERMISSION_GRANT_FAILED,
+        displayNo(change),
+        event.permissionCode());
+  }
+
   /** Not for users who gave the permission back themselves. */
   @EventListener
   public void onRevocation(PermissionRevokedEvent event) {

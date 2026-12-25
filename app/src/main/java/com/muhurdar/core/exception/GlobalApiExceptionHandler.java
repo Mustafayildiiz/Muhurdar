@@ -18,6 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
@@ -93,6 +94,7 @@ public class GlobalApiExceptionHandler {
 
   @ExceptionHandler({
     HttpMessageNotReadableException.class,
+    HttpMediaTypeNotSupportedException.class,
     MethodArgumentTypeMismatchException.class,
     MissingServletRequestParameterException.class
   })

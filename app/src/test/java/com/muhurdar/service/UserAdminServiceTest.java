@@ -354,6 +354,35 @@ class UserAdminServiceTest {
   }
 
   @Test
+  void lastActiveAdministratorIsKept() {
+    giveRoles(employee, Role.ADMIN);
+
+    assertLastAdministrator("active", () -> service.update(3L, withActive(false)));
+    assertLastAdministrator("roles", () -> service.changeRoles(3L, Set.of(Role.EMPLOYEE)));
+    assertTrue(employee.isActive());
+    verifyNoInteractions(auditService, eventPublisher);
+
+    when(userRepository.findOtherActiveUsersWithRole(Role.ADMIN, 3L)).thenReturn(List.of(director));
+    service.update(3L, withActive(false));
+    assertFalse(employee.isActive());
+  }
+
+  @Test
+  void inactiveAdministratorMayLoseTheRole() {
+    giveRoles(employee, Role.ADMIN);
+    employee.setActive(false);
+
+    UserResponse response = service.changeRoles(3L, Set.of(Role.EMPLOYEE));
+
+    assertEquals(List.of(Role.EMPLOYEE), response.roles());
+  }
+
+  private static void assertLastAdministrator(String field, Executable call) {
+    InvalidFieldException exception = assertThrows(InvalidFieldException.class, call);
+    assertEquals(new FieldValidationError(field, "LAST_ADMIN"), exception.getFieldError());
+  }
+
+  @Test
   void rolesOfDemoAccountsAndUnknownUsersCannotBeChanged() {
     employee.setDemo(true);
 

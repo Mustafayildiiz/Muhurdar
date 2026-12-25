@@ -186,7 +186,7 @@ class NotificationApiIT {
   }
 
   @Test
-  void refusedGrantIsNotAnnounced() throws Exception {
+  void requesterHearsOfAFailedGrant() throws Exception {
     Long id = fixture.accessRequest("emp1", "emp1", "ERP.REPORT_VIEW");
     act(id, "submit", "emp1", "");
     jdbcTemplate.update(
@@ -196,7 +196,14 @@ class NotificationApiIT {
     approveAll(id);
 
     assertEquals("CLOSED", status(id));
-    assertEquals(List.of("ACR-" + id + " için tüm onaylar tamamlandı."), messages("emp1"));
+    assertEquals(
+        List.of(
+            "ACR-"
+                + id
+                + ": Onaylar tamamlandı ama ERP.REPORT_VIEW yetkisi tanımlanamadı."
+                + " Nedeni kaydın sonucunda yazıyor.",
+            "ACR-" + id + " için tüm onaylar tamamlandı."),
+        messages("emp1"));
   }
 
   @Test

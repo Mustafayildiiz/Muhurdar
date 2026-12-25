@@ -15,6 +15,7 @@ public enum NotificationType {
   APPROVED("notification.approved"),
   CANCELLED("notification.cancelled"),
   PERMISSION_GRANTED("notification.permission_granted"),
+  PERMISSION_GRANT_FAILED("notification.permission_grant_failed"),
   PERMISSION_REVOKED("notification.permission_revoked"),
   STEP_REASSIGNED("notification.step_reassigned"),
   LATER_STEP_REASSIGNED("notification.later_step_reassigned"),

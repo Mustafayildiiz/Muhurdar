@@ -94,6 +94,7 @@ class PermissionGranterTest {
     detail.setValidUntil(LocalDate.of(2027, 1, 7));
     when(accessRequestRepository.findById(ID)).thenReturn(Optional.of(detail));
     when(userRepository.findByIdForUpdate(TARGET)).thenReturn(Optional.of(target));
+    when(userRepository.existsByIdAndActiveTrue(TARGET)).thenReturn(true);
     when(userPermissionRepository.save(any()))
         .thenAnswer(
             call -> {
@@ -181,7 +182,21 @@ class PermissionGranterTest {
                 "changeId",
                 ID));
     verifyClosed(order, "FAILED_ROLLED_BACK", note);
-    verifyNoInteractions(eventPublisher);
+    verify(eventPublisher).publishEvent(new PermissionGrantFailedEvent(ID, "ERP.PAYMENT_APPROVE"));
+    verifyNoMoreInteractions(eventPublisher);
+  }
+
+  @Test
+  void deactivatedUserGetsNoPermission() {
+    when(userRepository.existsByIdAndActiveTrue(TARGET)).thenReturn(false);
+
+    granter.grant(change, NOW);
+
+    verify(userPermissionRepository, never()).save(any());
+    assertEquals(ChangeStatus.CLOSED, change.getStatus());
+    assertEquals(Outcome.FAILED_ROLLED_BACK, change.getOutcome());
+    assertEquals(message("access.note.inactive", "tr"), change.getResultNote());
+    verify(eventPublisher).publishEvent(new PermissionGrantFailedEvent(ID, "ERP.PAYMENT_APPROVE"));
   }
 
   @Test

@@ -285,6 +285,60 @@ class UserAdminApiIT {
   }
 
   @Test
+  void bodyOfAnotherTypeIsRejected() throws Exception {
+    for (String type : List.of("text/plain", "application/xml")) {
+      HttpResponse<String> response =
+          client.post("/api/users", "admin1", PASSWORD, type, newUser("yeni", null));
+
+      assertEquals(400, response.statusCode(), response.body());
+      assertEquals("VALIDATION_FAILED", codeOf(response));
+    }
+  }
+
+  @Test
+  void lastActiveAdministratorIsKept() throws Exception {
+    // Another administrator who is not active cannot help.
+    jdbcTemplate.update(
+        "INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM users u, roles r"
+            + " WHERE u.username = 'emp1' AND r.name = 'ADMIN'");
+    jdbcTemplate.update("UPDATE users SET active = false WHERE username = 'emp1'");
+
+    assertLastAdministrator("active", patch("admin1", "{\"active\": false}"));
+    assertLastAdministrator("roles", setRoles("admin1", "EMPLOYEE"));
+    assertEquals(0, count("SELECT count(*) FROM audit_logs"));
+
+    assertEquals(200, patch("emp1", "{\"active\": true}").statusCode());
+    assertEquals(200, setRoles("admin1", "EMPLOYEE").statusCode());
+  }
+
+  @Test
+  void parallelRemovalsKeepOneAdministrator() throws Exception {
+    for (int round = 0; round < 5; round++) {
+      client.api("POST", "/api/test/reset", null, null);
+      assertEquals(200, setRoles("emp1", "ADMIN").statusCode());
+      String path = "/api/users/";
+      Long first = idOf("admin1");
+      Long second = idOf("emp1");
+      String inactive = "{\"active\": false}";
+
+      List<HttpResponse<String>> responses =
+          inParallel(
+              List.of(
+                  () -> client.patchJson(path + second, "admin1", PASSWORD, inactive),
+                  () -> client.patchJson(path + first, "emp1", PASSWORD, inactive)));
+
+      assertEquals(
+          1,
+          responses.stream().filter(response -> response.statusCode() == 200).count(),
+          "round " + round);
+      assertTrue(
+          responses.stream().allMatch(response -> response.statusCode() < 500), "round " + round);
+      assertEquals(
+          1, count("SELECT count(*) FROM users WHERE active AND username IN ('admin1', 'emp1')"));
+    }
+  }
+
+  @Test
   void listIsPagedAndSortedByTheTurkishAlphabet() throws Exception {
     JsonNode page = list("");
 
@@ -373,6 +427,22 @@ class UserAdminApiIT {
 
   private HttpResponse<String> patch(String username, String json) throws Exception {
     return client.patchJson("/api/users/" + idOf(username), "admin1", PASSWORD, json);
+  }
+
+  private HttpResponse<String> setRoles(String username, String role) throws Exception {
+    return client.postJson(
+        "/api/users/" + idOf(username) + "/roles",
+        "admin1",
+        PASSWORD,
+        "{\"roles\": [\"" + role + "\"]}");
+  }
+
+  private static void assertLastAdministrator(String field, HttpResponse<String> response) {
+    assertEquals(400, response.statusCode(), response.body());
+    assertEquals("VALIDATION_FAILED", codeOf(response));
+    JsonNode error = JSON.readTree(response.body()).get("errors").get(0);
+    assertEquals(field, error.get("field").asString());
+    assertEquals("LAST_ADMIN", error.get("code").asString());
   }
 
   private HttpResponse<String> setManager(String username, Long managerId) throws Exception {

@@ -199,6 +199,23 @@ class AccessRequestApiIT {
   }
 
   @Test
+  @Tag("R7")
+  void userDeactivatedDuringTheApprovalGetsNothing() throws Exception {
+    Long id = submitted("emp1", "emp2", "ERP.REPORT_VIEW", 30);
+    ok(act(id, "approve", approverOf(id, 1)));
+    ok(client.patchJson("/api/users/" + idOf("emp2"), "admin1", PASSWORD, "{\"active\": false}"));
+
+    JsonNode failed = ok(act(id, "approve", approverOf(id, 2)));
+
+    assertEquals("CLOSED", failed.get("status").asString());
+    assertEquals("FAILED_ROLLED_BACK", failed.get("outcome").asString());
+    assertTrue(failed.get("resultNote").asString().contains("pasife alındı"));
+    assertEquals(0, grantsOf(id));
+    assertEquals(
+        1, count("SELECT count(*) FROM audit_logs WHERE action = 'PERMISSION_GRANT_FAILED'"));
+  }
+
+  @Test
   @Tag("R8")
   void onlyOneOfTwoParallelGrantsThatExcludeEachOtherWins() throws Exception {
     for (int round = 0; round < 4; round++) {

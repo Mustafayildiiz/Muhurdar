@@ -71,10 +71,17 @@ public class HttpTestClient {
 
   public HttpResponse<String> postJson(String path, String username, String password, String json)
       throws IOException, InterruptedException {
+    return post(path, username, password, "application/json", json);
+  }
+
+  /** Sends a body of any type. */
+  public HttpResponse<String> post(
+      String path, String username, String password, String contentType, String body)
+      throws IOException, InterruptedException {
     return send(
         apiRequest(path, username, password)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(json)));
+            .header("Content-Type", contentType)
+            .POST(HttpRequest.BodyPublishers.ofString(body)));
   }
 
   public HttpResponse<String> get(String path) throws IOException, InterruptedException {
