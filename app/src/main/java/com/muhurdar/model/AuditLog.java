@@ -13,11 +13,13 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Map;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** Append-only audit log entry recording state and permission changes (R7). */
 @Entity
+@Immutable
 @Table(name = "audit_logs")
 public class AuditLog {
 

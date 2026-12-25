@@ -12,11 +12,13 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.Map;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** Immutable JSON snapshot stored whenever a change revision is submitted for approval. */
 @Entity
+@Immutable
 @Table(
     name = "change_revisions",
     uniqueConstraints =
