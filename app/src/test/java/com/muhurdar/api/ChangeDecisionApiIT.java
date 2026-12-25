@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.support.ChangeFixture;
 import com.muhurdar.support.HttpTestClient;
+import com.muhurdar.support.RowLock;
 import java.net.http.HttpResponse;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -14,9 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -231,9 +229,10 @@ class ChangeDecisionApiIT {
   }
 
   @Test
+  @Tag("R7")
   @Tag("R10")
   void onlyOneOfTwoParallelDecisionsWins() throws Exception {
-    for (int round = 0; round < 5; round++) {
+    for (int round = 0; round < 3; round++) {
       Long id = submitted("emp1", CRM, "LOW");
       long version = versionOf(id);
       Callable<HttpResponse<String>> approval =
@@ -241,15 +240,20 @@ class ChangeDecisionApiIT {
       Callable<HttpResponse<String>> rejection =
           () -> decide(id, "reject", "mgr2", body(version, "Plan eksik"));
 
-      try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-        List<HttpResponse<String>> responses =
-            executor.invokeAll(List.of(approval, rejection)).stream()
-                .map(Future::resultNow)
-                .sorted((a, b) -> Integer.compare(a.statusCode(), b.statusCode()))
-                .toList();
-        assertEquals(200, responses.getFirst().statusCode());
-        assertRejected(409, "CONCURRENT_MODIFICATION", responses.getLast());
-      }
+      List<HttpResponse<String>> responses =
+          RowLock.overlap(jdbcTemplate, "changes", id, List.of(approval, rejection)).stream()
+              .sorted((a, b) -> Integer.compare(a.statusCode(), b.statusCode()))
+              .toList();
+
+      assertEquals(200, responses.getFirst().statusCode());
+      assertRejected(409, "CONCURRENT_MODIFICATION", responses.getLast());
+      assertEquals(
+          1,
+          jdbcTemplate.queryForObject(
+              "SELECT count(*) FROM audit_logs l JOIN approval_steps s ON s.id = l.entity_id"
+                  + " WHERE l.action IN ('STEP_APPROVED', 'STEP_REJECTED') AND s.change_id = ?",
+              Integer.class,
+              id));
       assertEquals(
           1,
           jdbcTemplate.queryForObject(

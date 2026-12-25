@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -150,6 +151,7 @@ class LoginSecurityIT {
   }
 
   @Test
+  @Tag("R7")
   void failuresAndLockAreAuditedWithoutActorOrSystemFlag() throws Exception {
     for (int i = 0; i < 6; i++) {
       client.api("GET", ME, "emp1", WRONG);

@@ -92,6 +92,7 @@ class DelegationApiIT {
   }
 
   @Test
+  @Tag("R7")
   void rulesOfADelegationAreEnforced() throws Exception {
     OffsetDateTime end = now.plusDays(3);
 
