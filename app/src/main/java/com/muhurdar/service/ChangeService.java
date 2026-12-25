@@ -33,11 +33,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -136,6 +139,46 @@ public class ChangeService {
         changeRepository
             .findAll(matching, PageRequest.of(number, size, sortableBy(pageable.getSort())))
             .map(mapper::toSummary));
+  }
+
+  /** The unfinished records that the user requested, last updated first. */
+  @Transactional(readOnly = true)
+  public PageResponse<ChangeSummary> openRecords(Pageable pageable) {
+    User user = currentUser.require();
+    return PageResponse.from(
+        changeRepository
+            .findAll(
+                visibleTo(user)
+                    .and(ChangeSpecifications.requestedBy(user.getId()))
+                    .and(ChangeSpecifications.isOpen()),
+                PageRequest.of(
+                    pageable.getPageNumber(), pageable.getPageSize(), sortableBy(Sort.unsorted())))
+            .map(mapper::toSummary));
+  }
+
+  /** Counts the records of the list for every status, also for those without any. */
+  @Transactional(readOnly = true)
+  public Map<ChangeStatus, Long> countByStatus() {
+    Specification<Change> visible = visibleTo(currentUser.require());
+    Map<ChangeStatus, Long> counts = new EnumMap<>(ChangeStatus.class);
+    for (ChangeStatus status : ChangeStatus.values()) {
+      counts.put(
+          status, changeRepository.count(visible.and(ChangeSpecifications.hasStatus(status))));
+    }
+    return counts;
+  }
+
+  /** Numbers of the given records by their id, without the ones that the user may not see. */
+  @Transactional(readOnly = true)
+  public Map<Long, String> displayNumbers(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    return changeRepository
+        .findAll(visibleTo(currentUser.require()).and(ChangeSpecifications.hasAnyId(ids)))
+        .stream()
+        .collect(
+            Collectors.toMap(Change::getId, change -> change.getType().displayNo(change.getId())));
   }
 
   @Transactional(readOnly = true)

@@ -15,6 +15,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.data.jpa.domain.Specification;
@@ -56,6 +57,16 @@ public final class ChangeSpecifications {
 
   public static Specification<Change> hasStatus(ChangeStatus status) {
     return (root, query, cb) -> cb.equal(root.get("status"), status);
+  }
+
+  public static Specification<Change> hasAnyId(Collection<Long> ids) {
+    return (root, query, cb) -> root.get(ID).in(ids);
+  }
+
+  /** Neither closed nor cancelled. */
+  public static Specification<Change> isOpen() {
+    return (root, query, cb) ->
+        cb.not(root.get("status").in(ChangeStatus.CLOSED, ChangeStatus.CANCELLED));
   }
 
   public static Specification<Change> hasType(ChangeType type) {
