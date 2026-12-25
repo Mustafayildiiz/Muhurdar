@@ -181,3 +181,68 @@ jobs:
         run: |
           python3 .github/scripts/test_summary.py "End-to-end tests" "e2e/target/failsafe-reports" \
             >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: deploy
+    needs: e2e
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: deploy
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download application JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: app-jar
+          path: target/image/workspace
+
+      - name: Build the image from the JAR and push it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Names of images are lower case, the name of the owner is not.
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/muhurdar:${GITHUB_SHA}"
+          mv target/image/workspace/muhurdar-app-*.jar target/image/workspace/app.jar
+          docker build --build-context build=./target/image \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --tag "$image" .
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          echo "Image: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report that the hosting is not set up
+        if: env.RENDER_DEPLOY_HOOK == '' || env.APP_URL == ''
+        run: |
+          message="Not deployed: the secret RENDER_DEPLOY_HOOK or the variable APP_URL is missing (see README)."
+          echo "::warning::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy the image to Render
+        if: env.RENDER_DEPLOY_HOOK != '' && env.APP_URL != ''
+        run: |
+          curl --silent --show-error --fail --max-time 60 --output /dev/null \
+            "${RENDER_DEPLOY_HOOK}&imgURL=$(jq -rn --arg image "$IMAGE" '$image | @uri')"
+
+      - name: Wait until the application is healthy
+        if: env.RENDER_DEPLOY_HOOK != '' && env.APP_URL != ''
+        run: |
+          # A free instance needs about five minutes to start, and Render gives up after 15. Until then the previous version may answer.
+          deadline=$((SECONDS + 900))
+          until curl --silent --max-time 30 "${APP_URL%/}/actuator/health" | grep -q '"status":"UP"'; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The application is not healthy after 15 minutes."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "Health check: \`UP\`" >> "$GITHUB_STEP_SUMMARY"
