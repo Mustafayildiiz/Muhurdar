@@ -444,7 +444,8 @@ public class ChangeService {
     return values;
   }
 
-  private static Instant startOf(String field, LocalDate day, int daysLater) {
+  /** When a day of Istanbul begins; a year that no date can have is an invalid field. */
+  public static Instant startOf(String field, LocalDate day, int daysLater) {
     if (day.getYear() < 1 || day.getYear() > MAX_YEAR) {
       throw new InvalidFieldException(field, INVALID);
     }
@@ -464,5 +465,14 @@ public class ChangeService {
 
   private static BusinessException notFound() {
     return new BusinessException(ErrorCode.NOT_FOUND);
+  }
+
+  /** Id of the record with a number such as "CHG-12"; empty when the user sees no such record. */
+  @Transactional(readOnly = true)
+  public Optional<Long> findIdByNumber(String number) {
+    return changeRepository
+        .findOne(
+            visibleTo(currentUser.require()).and(ChangeSpecifications.hasNumber(number.strip())))
+        .map(Change::getId);
   }
 }

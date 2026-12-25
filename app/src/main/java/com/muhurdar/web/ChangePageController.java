@@ -4,6 +4,8 @@ import com.muhurdar.core.exception.BusinessException;
 import com.muhurdar.core.exception.ErrorCode;
 import com.muhurdar.dto.AccessRevocationRequest;
 import com.muhurdar.dto.ApprovalStepResponse;
+import com.muhurdar.dto.AuditFilter;
+import com.muhurdar.dto.AuditLogResponse;
 import com.muhurdar.dto.CancelRequest;
 import com.muhurdar.dto.ChangeAction;
 import com.muhurdar.dto.ChangeDetail;
@@ -21,6 +23,7 @@ import com.muhurdar.model.Decision;
 import com.muhurdar.model.Outcome;
 import com.muhurdar.model.RiskLevel;
 import com.muhurdar.service.AccessRevocationService;
+import com.muhurdar.service.AuditService;
 import com.muhurdar.service.ChangeLifecycleService;
 import com.muhurdar.service.ChangeRevisionService;
 import com.muhurdar.service.ChangeService;
@@ -55,6 +58,13 @@ public class ChangePageController {
 
   static final String PATH = "/changes";
   static final String NOT_SUBMITTED = "notSubmitted";
+
+  /** What the page of a record shows beside its timeline. */
+  public enum RecordTab {
+    INFO,
+    REVISIONS,
+    AUDIT
+  }
 
   private static final int PAGE_SIZE = 20;
   private static final String FORM = "form";
@@ -145,6 +155,7 @@ public class ChangePageController {
   private final ChangeLifecycleService lifecycleService;
   private final ChangeRevisionService revisionService;
   private final AccessRevocationService revocationService;
+  private final AuditService auditService;
   private final FormHandler formHandler;
 
   public ChangePageController(
@@ -156,6 +167,7 @@ public class ChangePageController {
       ChangeLifecycleService lifecycleService,
       ChangeRevisionService revisionService,
       AccessRevocationService revocationService,
+      AuditService auditService,
       FormHandler formHandler) {
     this.changeService = changeService;
     this.submissionService = submissionService;
@@ -165,6 +177,7 @@ public class ChangePageController {
     this.lifecycleService = lifecycleService;
     this.revisionService = revisionService;
     this.revocationService = revocationService;
+    this.auditService = auditService;
     this.formHandler = formHandler;
   }
 
@@ -206,7 +219,26 @@ public class ChangePageController {
           "differences",
           revisionService.diff(id, from, to).stream().map(DifferenceRow::of).toList());
     }
-    return detailView(model, id, true);
+    return detailView(model, id, RecordTab.REVISIONS);
+  }
+
+  /** The record with its audit events; the service lets only SECURITY and AUDITOR read them. */
+  @GetMapping("/{id}/audit")
+  public String audit(
+      @PathVariable Long id, @RequestParam(defaultValue = "0") int page, Model model) {
+    // First the record: an invisible one is not found, whoever asks.
+    ChangeType type = changeService.detail(id).type();
+    PageResponse<AuditLogResponse> events =
+        auditService.search(AuditFilter.ofChange(id), AuditPageController.pageOf(page));
+    String url = PATH + "/" + id + "/audit";
+    if (events.content().isEmpty() && events.totalElements() > 0) {
+      return REDIRECT + PaginationView.urlOf(url, events.totalPages() - 1);
+    }
+    model.addAttribute(
+        "auditRows",
+        events.content().stream().map(event -> ChangeAuditRow.of(event, type)).toList());
+    model.addAttribute("pagination", PaginationView.of(events, url));
+    return detailView(model, id, RecordTab.AUDIT);
   }
 
   /** Reached by reloading or changing the language after a refused action. */
@@ -507,13 +539,11 @@ public class ChangePageController {
   }
 
   private String detailView(Model model, Long id) {
-    return detailView(model, id, false);
+    return detailView(model, id, RecordTab.INFO);
   }
 
-  /**
-   * @param history whether the page shows the revisions instead of the content of the record
-   */
-  private String detailView(Model model, Long id, boolean history) {
+  private String detailView(Model model, Long id, RecordTab tab) {
+    boolean history = tab == RecordTab.REVISIONS;
     ChangeDetail change = changeService.detail(id);
     boolean draft = change.status() == ChangeStatus.DRAFT;
     model.addAttribute("change", change);
@@ -541,7 +571,7 @@ public class ChangePageController {
         draft && rejectedStep == null
             ? RevisionView.firstStep(change, previous, Decision.VOID)
             : null);
-    model.addAttribute("history", history);
+    model.addAttribute("tab", tab.name());
     Map<Integer, OffsetDateTime> submitted = submissionsOf(id);
     model.addAttribute("revisions", RevisionView.of(change, submitted));
     model.addAttribute("timeline", timelineOf(change, submitted, history));

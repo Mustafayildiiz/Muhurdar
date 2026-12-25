@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * An audit event as shown in lists.
@@ -26,8 +27,6 @@ public record AuditRow(
     Long changeId,
     String displayNo) {
 
-  private static final List<String> CHANGE_KEYS = List.of("changeId", "revokeChangeId");
-
   /**
    * @param numbers numbers of the records by their id
    */
@@ -44,6 +43,11 @@ public record AuditRow(
         displayNo);
   }
 
+  /** Ids of the records that the events are about. */
+  static List<Long> changeIdsOf(List<AuditLogResponse> events) {
+    return events.stream().map(AuditRow::changeIdOf).filter(Objects::nonNull).distinct().toList();
+  }
+
   static String messageKeyOf(AuditAction action) {
     // Locale.ROOT: the Turkish locale would turn "I" into a dotless "ı".
     return "audit.action." + action.name().toLowerCase(Locale.ROOT);
@@ -54,7 +58,7 @@ public record AuditRow(
     if ("CHANGE".equals(event.entityType())) {
       return event.entityId();
     }
-    return CHANGE_KEYS.stream()
+    return AuditService.CHANGE_KEYS.stream()
         .map(newValueOf(event)::get)
         .filter(Number.class::isInstance)
         .map(value -> ((Number) value).longValue())
@@ -62,7 +66,7 @@ public record AuditRow(
         .orElse(null);
   }
 
-  private static Map<String, Object> newValueOf(AuditLogResponse event) {
+  static Map<String, Object> newValueOf(AuditLogResponse event) {
     return event.newValue() == null ? Map.of() : event.newValue();
   }
 }

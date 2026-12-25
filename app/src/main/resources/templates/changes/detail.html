@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout/app :: page(title=${change.displayNo}, activeNav=${decision != null ? 'approvals' : 'changes'}, content=~{::content})}">
+      th:replace="~{layout/app :: page(title=${change.displayNo}, activeNav=${decision != null ? 'approvals' : (shell.canListRecords() ? 'changes' : 'audit')}, content=~{::content})}">
 <body>
 <th:block th:fragment="content">
   <div th:replace="~{fragments/alerts :: toast(#{changes.saved.title},
@@ -24,6 +24,9 @@
           </li>
           <li th:if="${decision == null and shell.canListRecords()}">
             <a th:href="@{/changes}" th:text="#{changes.title}" data-testid="link-changes"></a>
+          </li>
+          <li th:if="${decision == null and !shell.canListRecords() and shell.canReadAudit()}">
+            <a th:href="@{/audit}" th:text="#{nav.audit}" data-testid="link-audit"></a>
           </li>
           <li aria-current="page" th:text="${change.displayNo}"></li>
         </ol>
@@ -208,21 +211,30 @@
     <div>
       <ul class="nav nav-tabs md-tabs">
         <li class="nav-item">
-          <a class="nav-link" th:classappend="${!history} ? 'active'"
-             th:aria-current="${!history} ? 'page'" th:href="@{/changes/{id}(id=${change.id})}"
+          <a class="nav-link" th:classappend="${tab == 'INFO'} ? 'active'"
+             th:aria-current="${tab == 'INFO'} ? 'page'" th:href="@{/changes/{id}(id=${change.id})}"
              th:text="#{changes.tab.info}" data-testid="tab-info"></a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" th:classappend="${history} ? 'active'"
-             th:aria-current="${history} ? 'page'"
+          <a class="nav-link" th:classappend="${tab == 'REVISIONS'} ? 'active'"
+             th:aria-current="${tab == 'REVISIONS'} ? 'page'"
              th:href="@{/changes/{id}/revisions(id=${change.id})}"
              th:text="#{changes.revisions}" data-testid="tab-revisions"></a>
         </li>
+        <li th:if="${shell.canReadAudit()}" class="nav-item">
+          <a class="nav-link" th:classappend="${tab == 'AUDIT'} ? 'active'"
+             th:aria-current="${tab == 'AUDIT'} ? 'page'"
+             th:href="@{/changes/{id}/audit(id=${change.id})}"
+             th:text="#{audit.tab}" data-testid="tab-audit"></a>
+        </li>
       </ul>
-      <th:block th:if="${history}">
+      <th:block th:if="${tab == 'REVISIONS'}">
         <section th:replace="~{fragments/revisions :: card(${change.id}, ${revisions}, ${from})}"></section>
       </th:block>
-      <div th:unless="${history}" class="md-panel md-record">
+      <th:block th:if="${tab == 'AUDIT'}">
+        <section th:replace="~{fragments/audit :: card(${auditRows}, ${pagination})}"></section>
+      </th:block>
+      <div th:if="${tab == 'INFO'}" class="md-panel md-record">
         <section>
           <h2 class="md-section-title" th:text="#{changes.section.general}"></h2>
           <dl class="md-facts">
@@ -338,7 +350,7 @@
         </th:block>
       </section>
       <!--/* A new revision that nobody has submitted yet: what was wrong with the one before? */-->
-      <th:block th:if="${draft and !history and change.revision > 1}">
+      <th:block th:if="${draft and tab != 'REVISIONS' and change.revision > 1}">
         <section th:replace="~{fragments/revisions :: card(${change.id}, ${revisions}, null)}"></section>
       </th:block>
     </aside>

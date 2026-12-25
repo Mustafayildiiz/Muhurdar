@@ -1,6 +1,7 @@
 package com.muhurdar.service;
 
 import com.muhurdar.core.security.CurrentUser;
+import com.muhurdar.dto.AuditFilter;
 import com.muhurdar.dto.AuditLogResponse;
 import com.muhurdar.dto.DashboardResponse;
 import com.muhurdar.dto.DelegationScope;
@@ -101,8 +102,6 @@ public class DashboardService {
   }
 
   private List<AuditLogResponse> recentAudit() {
-    return auditService
-        .search(null, null, null, null, null, null, PageRequest.of(0, MAX_ROWS, LATEST))
-        .content();
+    return auditService.search(AuditFilter.none(), PageRequest.of(0, MAX_ROWS, LATEST)).content();
   }
 }

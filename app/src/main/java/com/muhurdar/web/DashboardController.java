@@ -16,7 +16,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -187,9 +186,7 @@ public class DashboardController {
   }
 
   private List<AuditRow> auditRows(List<AuditLogResponse> events) {
-    Map<Long, String> numbers =
-        changeService.displayNumbers(
-            events.stream().map(AuditRow::changeIdOf).filter(Objects::nonNull).toList());
+    Map<Long, String> numbers = changeService.displayNumbers(AuditRow.changeIdsOf(events));
     return events.stream().map(event -> AuditRow.of(event, numbers)).toList();
   }
 }

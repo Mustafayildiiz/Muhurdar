@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Who has caused an event; nobody is known after a failed login. row: AuditRow. */-->
+<th:block th:fragment="actor(row)"
+          th:text="${row.actor != null} ? ${row.actor}
+              : (${row.system} ? #{audit.system} : #{common.none})"></th:block>
+
+<!--/* The events of one record. rows: ChangeAuditRow list. */-->
+<section th:fragment="card(rows, pagination)" class="md-panel md-panel-list"
+         aria-labelledby="record-audit-title" data-testid="card-audit">
+  <h2 class="md-section-title" id="record-audit-title" th:text="#{audit.record.title}"></h2>
+  <p th:if="${rows.isEmpty()}" class="form-text m-0" th:text="#{audit.record.empty}"
+     data-testid="empty-state"></p>
+  <th:block th:unless="${rows.isEmpty()}">
+    <div class="md-table-scroll">
+      <table class="table md-table md-recent-audit" data-testid="tbl-record-audit">
+        <thead>
+          <tr>
+            <th scope="col" aria-sort="descending">
+              <span class="md-sorted">
+                <span th:text="#{audit.column.time}"></span>
+                <span class="md-icon md-icon-14 md-icon-arrow-down" aria-hidden="true"></span>
+              </span>
+            </th>
+            <th scope="col" th:text="#{audit.column.user}"></th>
+            <th scope="col" th:text="#{audit.column.action}"></th>
+            <th scope="col" th:text="#{audit.column.change}"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="line : ${rows}" th:data-testid="${'row-audit-' + line.row.id}">
+            <td><time th:replace="~{fragments/change :: date-time(${line.row.time})}"></time></td>
+            <td><th:block th:replace="~{fragments/audit :: actor(${line.row})}"></th:block></td>
+            <td class="md-table-title"
+                th:text="${line.step != null} ? #{audit.step(#{${line.row.messageKey}}, ${line.step})}
+                    : #{${line.row.messageKey}}"></td>
+            <td th:text="${line.after == null} ? #{common.none}
+                : (${line.before == null} ? #{${line.after}}
+                : #{audit.transition(#{${line.before}}, #{${line.after}})})"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <th:block th:if="${pagination.pages.size() gt 1}">
+      <nav th:replace="~{fragments/lists :: pagination(${pagination},
+          #{audit.count(${pagination.from}, ${pagination.to}, ${pagination.total})})}"></nav>
+    </th:block>
+  </th:block>
+  <p class="form-text m-0" th:text="#{audit.read_only}"></p>
+</section>
+</body>
+</html>

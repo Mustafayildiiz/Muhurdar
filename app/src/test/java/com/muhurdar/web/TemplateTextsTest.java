@@ -122,6 +122,13 @@ class TemplateTextsTest {
     for (AuditAction action : AuditAction.values()) {
       keys.add(AuditRow.messageKeyOf(action));
     }
+    keys.addAll(
+        List.of(
+            ChangeAuditRow.NOTHING,
+            ChangeAuditRow.STEP_PENDING,
+            ChangeAuditRow.STEP_APPROVED,
+            ChangeAuditRow.STEP_REJECTED,
+            ChangeAuditRow.STEP_VOID));
     for (TimelineStep.State state : TimelineStep.State.values()) {
       keys.add(state.getMessageKey());
     }
