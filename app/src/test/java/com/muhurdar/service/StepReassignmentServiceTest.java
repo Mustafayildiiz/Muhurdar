@@ -14,6 +14,7 @@ import com.muhurdar.model.AccessRequestDetail;
 import com.muhurdar.model.ApprovalStep;
 import com.muhurdar.model.AuditAction;
 import com.muhurdar.model.Change;
+import com.muhurdar.model.ChangeStatus;
 import com.muhurdar.model.ChangeType;
 import com.muhurdar.model.Decision;
 import com.muhurdar.model.Permission;
@@ -163,6 +164,50 @@ class StepReassignmentServiceTest {
     verifyNoInteractions(approverResolver, auditService, eventPublisher);
   }
 
+  @Test
+  @Tag("R7")
+  void retryIsAnActOfTheSystem() {
+    change.setStatus(ChangeStatus.PENDING_APPROVAL);
+    owner.setActive(false);
+    when(approverResolver.resolve(Role.SYSTEM_OWNER, requester, system, Set.of(1L, 2L, 3L, 4L, 5L)))
+        .thenReturn(Optional.of(successor));
+
+    service.retry(ID);
+
+    assertSame(successor, second.getApprover());
+    assertSame(security, third.getApprover());
+    verify(auditService)
+        .recordSystem(
+            AuditAction.STEP_REASSIGNED,
+            "APPROVAL_STEP",
+            12L,
+            null,
+            Map.of("changeId", ID, "fromApproverId", 4L, "toApproverId", 6L));
+    verify(eventPublisher).publishEvent(new StepReassignedEvent(ID, 12L));
+  }
+
+  @Test
+  void retryThatFindsNobodyIsSilent() {
+    change.setStatus(ChangeStatus.PENDING_APPROVAL);
+    owner.setActive(false);
+    when(approverResolver.resolve(any(), any(), any(), any())).thenReturn(Optional.empty());
+
+    service.retry(ID);
+
+    assertSame(owner, second.getApprover());
+    verifyNoInteractions(auditService, eventPublisher);
+  }
+
+  @Test
+  void retryLeavesARecordAloneThatIsNoLongerWaiting() {
+    change.setStatus(ChangeStatus.CANCELLED);
+    owner.setActive(false);
+
+    service.retry(ID);
+
+    verifyNoInteractions(approverResolver, auditService, eventPublisher);
+  }
+
   private static ApprovalStep step(Long id, Role role, User approver) {
     ApprovalStep step = new ApprovalStep();
     step.setId(id);
@@ -174,6 +219,7 @@ class StepReassignmentServiceTest {
   private static User user(Long id) {
     User user = new User();
     user.setId(id);
+    user.setActive(true);
     return user;
   }
 }

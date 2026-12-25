@@ -115,7 +115,8 @@
         <p th:replace="~{fragments/forms :: error('locale', ${error})}"></p>
       </div>
 
-      <fieldset th:disabled="${locked}" th:with="active=${form.active != false}">
+      <fieldset th:disabled="${locked}" th:with="active=${form.active != false}, error=${fieldErrors['active']}"
+                th:aria-describedby="${error} ? 'active-error'">
         <legend class="form-label" th:text="#{users.form.status}"></legend>
         <div class="form-check">
           <input id="status-active" type="radio" name="active" value="true" class="form-check-input"
@@ -131,6 +132,7 @@
                  th:text="${locked and !active} ? #{common.selected(#{users.status.passive_hint})}
                      : #{users.status.passive_hint}"></label>
         </div>
+        <p th:replace="~{fragments/forms :: error('active', ${error})}"></p>
       </fieldset>
 
       <div class="md-form-actions">

@@ -3,6 +3,7 @@ package com.muhurdar.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.muhurdar.job.ReassignmentJob;
 import com.muhurdar.support.ChangeFixture;
 import com.muhurdar.support.HttpTestClient;
 import java.net.http.HttpResponse;
@@ -34,6 +35,7 @@ class StepReassignmentApiIT {
   @LocalServerPort private int port;
 
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private ReassignmentJob job;
 
   private HttpTestClient client;
 
@@ -108,12 +110,66 @@ class StepReassignmentApiIT {
     assertEquals("PENDING_APPROVAL", status());
   }
 
+  @Test
+  @Tag("R7")
+  void jobFindsAnApproverAsSoonAsThereIsOne() throws Exception {
+    deactivate("owner2");
+    deactivate("owner1");
+    assertEquals(1, notifications("admin1"));
+
+    job.run();
+    assertEquals(List.of("mgr1 PENDING", "owner1 PENDING"), chain());
+    assertEquals(1, notifications("admin1"), "told once, not every hour");
+    assertEquals(0, reassignments());
+
+    setActive("owner2", true);
+    job.run();
+    job.run();
+
+    assertEquals(List.of("mgr1 PENDING", "owner2 PENDING"), chain());
+    assertEquals(1, reassignments());
+    assertEquals(1, notifications("owner2"));
+    assertEquals(
+        1,
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM audit_logs WHERE action = 'STEP_REASSIGNED'"
+                + " AND actor_id IS NULL AND (new_value ->> 'system')::boolean",
+            Integer.class));
+    assertEquals(200, act("approve", "mgr1", version()).statusCode());
+    assertEquals(200, act("approve", "owner2", version()).statusCode());
+    assertEquals("APPROVED", status());
+  }
+
+  @Test
+  void jobLeavesCancelledRecordsAlone() throws Exception {
+    deactivate("owner2");
+    deactivate("owner1");
+    assertEquals(200, act("cancel", "emp1", version()).statusCode());
+    setActive("owner2", true);
+
+    job.run();
+
+    assertEquals(0, reassignments());
+  }
+
+  private int notifications(String username) {
+    return jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM notifications n JOIN users u ON u.id = n.user_id"
+            + " WHERE u.username = ?",
+        Integer.class,
+        username);
+  }
+
   private void deactivate(String username) throws Exception {
+    setActive(username, false);
+  }
+
+  private void setActive(String username, boolean active) throws Exception {
     Long user =
         jdbcTemplate.queryForObject(
             "SELECT id FROM users WHERE username = ?", Long.class, username);
     HttpResponse<String> response =
-        client.patchJson("/api/users/" + user, "admin1", PASSWORD, "{\"active\": false}");
+        client.patchJson("/api/users/" + user, "admin1", PASSWORD, "{\"active\": " + active + "}");
     assertEquals(200, response.statusCode(), response.body());
   }
 

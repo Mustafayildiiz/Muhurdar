@@ -67,5 +67,13 @@ public interface ApprovalStepRepository extends JpaRepository<ApprovalStep, Long
           + " and s.decision = com.muhurdar.model.Decision.PENDING order by s.change.id")
   List<Long> findChangeIdsWaitingFor(@Param("approverId") Long approverId);
 
+  /** The records with an open step nobody could take over from its deactivated approver. */
+  @Query(
+      "select distinct c.id from ApprovalStep s join s.change c"
+          + " where s.decision = com.muhurdar.model.Decision.PENDING and s.revision = c.revision"
+          + " and c.status = com.muhurdar.model.ChangeStatus.PENDING_APPROVAL"
+          + " and s.approver.active = false order by c.id")
+  List<Long> findChangeIdsWithInactiveApprover();
+
   long countByApproverIdAndDecision(Long approverId, Decision decision);
 }

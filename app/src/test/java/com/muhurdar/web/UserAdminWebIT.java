@@ -252,6 +252,22 @@ class UserAdminWebIT {
   }
 
   @Test
+  void lastAdministratorIsExplainedAtTheField() throws Exception {
+    signIn("admin1");
+    String url = LIST + "/" + idOf("admin1");
+
+    String passive = post(url, "fullName=Onur+Kurt&managerId=0&active=false&roles=ADMIN").body();
+    String otherRole =
+        post(url, "fullName=Onur+Kurt&managerId=0&active=true&roles=EMPLOYEE").body();
+
+    assertTrue(has(passive, "error-active"));
+    assertTrue(passive.contains("Son aktif admin"));
+    assertTrue(has(otherRole, "error-roles"));
+    assertTrue(otherRole.contains("Son aktif admin"));
+    assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs", Integer.class));
+  }
+
+  @Test
   void managerCycleIsExplainedAtTheField() throws Exception {
     signIn("admin1");
 
