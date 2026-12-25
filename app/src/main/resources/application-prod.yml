@@ -5,6 +5,8 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}
 
 server:
+  # The hosting service names the port.
+  port: ${PORT:8080}
   # Trusts X-Forwarded-* only from private proxy addresses, so clients cannot spoof their IP.
   forward-headers-strategy: native
   servlet:
