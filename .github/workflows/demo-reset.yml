@@ -1,0 +1,61 @@
+name: Demo reset
+
+on:
+  schedule:
+    # 03:00 in Istanbul
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+
+concurrency:
+  group: demo-reset
+
+jobs:
+  reset:
+    name: reset
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+    steps:
+      - name: Report that the database is not set up
+        if: env.NEON_DATABASE_URL == '' || env.DEMO_PASSWORD == ''
+        run: |
+          message="Not reset: the secret NEON_DATABASE_URL or DEMO_PASSWORD is missing (see README)."
+          echo "::warning::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout repository
+        if: env.NEON_DATABASE_URL != '' && env.DEMO_PASSWORD != ''
+        uses: actions/checkout@v4
+
+      # The version that is live, so that the reset never migrates the database ahead of it.
+      - name: Pull the image of the last deployment
+        if: env.NEON_DATABASE_URL != '' && env.DEMO_PASSWORD != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run list --workflow ci.yml --branch main --event push --status success \
+            --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ -z "$sha" ]; then
+            echo "::error::There is no successful CI run on main."
+            exit 1
+          fi
+          # Names of images are lower case, the name of the owner is not.
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/muhurdar:${sha}"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --quiet "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Load the demo data
+        if: env.NEON_DATABASE_URL != '' && env.DEMO_PASSWORD != ''
+        run: |
+          python3 .github/scripts/neon_env.py "$RUNNER_TEMP/demo.env"
+          docker run --rm --env-file "$RUNNER_TEMP/demo.env" --env DEMO_PASSWORD \
+            --env SPRING_PROFILES_ACTIVE=prod,demo "$IMAGE" --muhurdar.seed.reset=true
+          echo "Demo data loaded with \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
