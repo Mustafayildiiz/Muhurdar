@@ -16,7 +16,9 @@ import java.util.Set;
  */
 public final class AgentMain {
 
-  private static final Set<String> PROFILES = Set.of("test", "faultlab");
+  static final String FAULT_LAB = "faultlab";
+
+  private static final Set<String> PROFILES = Set.of("test", FAULT_LAB);
   private static final ZoneId ZONE = ZoneId.of("Europe/Istanbul");
 
   /** The password of the test data (docs/14-seed-data.md). */
@@ -40,9 +42,16 @@ public final class AgentMain {
             Path.of(args[1]),
             Path.of(args[2]));
     System.out.println(report.toMarkdown());
+    if (FAULT_LAB.equals(report.profile())) {
+      Scorecard scorecard = Scorecard.of(report);
+      scorecard.write(Path.of(args[1]));
+      System.out.println(scorecard.toMarkdown());
+    }
     if (isFailed(report)) {
       throw new IllegalStateException(
-          "The rules are violated or a scenario went wrong, see " + args[1]);
+          FAULT_LAB.equals(report.profile())
+              ? "Too few faults were found or a scenario cannot run, see " + args[1]
+              : "The rules are violated or a scenario went wrong, see " + args[1]);
     }
   }
 
@@ -61,17 +70,18 @@ public final class AgentMain {
   }
 
   /**
-   * With the faults of the fault lab, other answers and violations are the point of the run. The
-   * language model may be wrong about how the application answers, so of its scenarios only
-   * violations count.
+   * With the faults of the fault lab, other answers and violations are the point of the run: it
+   * fails when it finds too few. The language model may be wrong about how the application answers,
+   * so of its scenarios only violations count. A model that does not answer is no reason to fail.
    */
   static boolean isFailed(RunReport report) {
     List<ScenarioResult> recorded =
         report.scenarios().stream().filter(result -> result.source() == Source.REPLAY).toList();
     return recorded.isEmpty()
         || recorded.stream().anyMatch(result -> result.outcome() == Outcome.REJECTED)
-        || ("test".equals(report.profile())
-            && (report.violations() > 0
-                || recorded.stream().anyMatch(result -> result.outcome() != Outcome.AS_EXPECTED)));
+        || (FAULT_LAB.equals(report.profile())
+            ? !Scorecard.of(report).isPassed()
+            : report.violations() > 0
+                || recorded.stream().anyMatch(result -> result.outcome() != Outcome.AS_EXPECTED));
   }
 }
