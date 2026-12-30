@@ -92,6 +92,19 @@
             <argument>${project.basedir}/../docs</argument>
           </arguments>
         </configuration>
+        <executions>
+          <!-- mvn exec:java@test-analyst; bound to no phase -->
+          <execution>
+            <id>test-analyst</id>
+            <configuration>
+              <mainClass>com.muhurdar.agent.TestAnalyst</mainClass>
+              <arguments combine.self="override">
+                <argument>${project.basedir}/..</argument>
+                <argument>${project.build.directory}/test-analyst</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

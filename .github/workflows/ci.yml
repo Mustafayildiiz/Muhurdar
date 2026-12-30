@@ -192,6 +192,7 @@ jobs:
       SPRING_PROFILES_ACTIVE: test
       COMPOSE_FILE: compose.yaml:compose.ci.yaml
       REPORT: agent/target/agent-report/report.md
+      GAPS: agent/target/test-analyst/test-gap-report.md
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -244,6 +245,42 @@ jobs:
           cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           if grep -q '^- Exploration: \*\*SKIPPED' "$REPORT"; then
             echo "::warning::$(grep -m1 '^- Exploration: ' "$REPORT")"
+          fi
+
+      # The test analyst only reports; nothing below may fail the job.
+      - name: Download coverage report
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: jacoco-merged-report
+          path: app/target/site/jacoco-merged
+
+      - name: Look for missing tests
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          # Without the key the report has no suggestions.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: mvn -B -pl agent -am compile exec:java@test-analyst
+
+      - name: Upload test gap report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-gap-report
+          path: agent/target/test-analyst/**
+          if-no-files-found: warn
+
+      - name: Write test gap summary
+        if: always()
+        run: |
+          if [ -f "$GAPS" ]; then
+            cat "$GAPS" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::The test analyst wrote no report."
           fi
 
   agent-faultlab:
