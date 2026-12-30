@@ -47,7 +47,12 @@ final class AgentRun {
     Exploration exploration = explore(requirements, recorded, reports, results);
     RunReport report =
         new RunReport(
-            profile, startedAt, exploration, results, explanations(requirements, results));
+            profile,
+            startedAt,
+            exploration,
+            results,
+            // The faults of the fault lab are known, so nobody has to pay for a guess.
+            AgentMain.FAULT_LAB.equals(profile) ? List.of() : explanations(requirements, results));
     report.write(reports);
     return report;
   }

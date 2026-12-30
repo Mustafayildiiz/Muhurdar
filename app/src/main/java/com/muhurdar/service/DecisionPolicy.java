@@ -105,7 +105,7 @@ class DecisionPolicy {
   }
 
   /** The approver or a present delegate, as long as the person still has the role of the step. */
-  private boolean answersFor(ApprovalStep step, User user) {
+  boolean answersFor(ApprovalStep step, User user) {
     return hasRole(user, step.getRequiredRole())
         && (isSame(step.getApprover(), user)
             || delegationResolver.isDelegate(user, step.getApprover(), step.getRequiredRole()));
@@ -121,7 +121,7 @@ class DecisionPolicy {
   }
 
   /** R9: nobody decides twice in one chain. */
-  private static boolean hasActed(List<ApprovalStep> chain, User user) {
+  static boolean hasActed(List<ApprovalStep> chain, User user) {
     return chain.stream().anyMatch(step -> isSame(step.getActedBy(), user));
   }
 

@@ -171,6 +171,18 @@ class AgentRunTest {
   }
 
   @Test
+  void knownFaultsAreNotExplained() {
+    oracle.findings.add(List.of(new Violation("R1", "check", "change 1", Map.of())));
+    StubLlm llm = new StubLlm(plan("one", "two"), "An explanation");
+
+    RunReport report = run("faultlab", llm);
+
+    assertEquals(1, llm.requests.size());
+    assertEquals(20, report.scenarios().size());
+    assertEquals(List.of(), report.explanations());
+  }
+
+  @Test
   void fullRunLeavesNoRoomForNewAttacks() throws IOException {
     for (int i = 19; i <= 20; i++) {
       Files.writeString(folder.resolve("r%02d.json".formatted(i)), RECORDED.formatted("r" + i));
@@ -184,9 +196,13 @@ class AgentRunTest {
   }
 
   private RunReport run(StubLlm llm) {
+    return run("test", llm);
+  }
+
+  private RunReport run(String profile, StubLlm llm) {
     return new AgentRun(
             new ApiClient(application.url(), "secret"), oracle, llm, Clock.systemDefaultZone())
-        .run("test", folder, DOCS, folder.resolve("report"));
+        .run(profile, folder, DOCS, folder.resolve("report"));
   }
 
   private static String plan(String... names) {

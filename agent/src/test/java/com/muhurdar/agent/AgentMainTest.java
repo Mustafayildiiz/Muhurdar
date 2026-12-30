@@ -18,6 +18,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
@@ -89,12 +90,19 @@ class AgentMainTest {
   }
 
   @Test
-  void unexpectedAnswersFailOnlyTheNormalRun() {
+  void unexpectedAnswersFailTheNormalRun() {
     assertTrue(AgentMain.isFailed(report("test", Outcome.UNEXPECTED)));
     assertTrue(AgentMain.isFailed(report("test", Outcome.INCONCLUSIVE)));
     assertFalse(AgentMain.isFailed(report("test", Outcome.AS_EXPECTED)));
-    assertFalse(AgentMain.isFailed(report("faultlab", Outcome.UNEXPECTED)));
-    assertTrue(AgentMain.isFailed(report("faultlab", Outcome.REJECTED)));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0, true", "3, true", "4, false", "5, false"})
+  void faultLabFailsWhenItFindsTooFewFaults(int found, boolean failed) {
+    StepResult step = step(faults(found));
+
+    assertEquals(failed, AgentMain.isFailed(report("faultlab", Outcome.UNEXPECTED, step)));
+    assertTrue(AgentMain.isFailed(report("faultlab", Outcome.REJECTED, step)));
   }
 
   @Test
@@ -103,14 +111,8 @@ class AgentMainTest {
   }
 
   @Test
-  void violationFailsOnlyTheNormalRun() {
-    Violation violation = new Violation("R1", "check", "change 1", Map.of());
-    StepResult step =
-        new StepResult(
-            1, "emp1", "GET", "/", null, null, 200, null, null, List.of(), List.of(violation));
-
-    assertTrue(AgentMain.isFailed(report("test", Outcome.AS_EXPECTED, step)));
-    assertFalse(AgentMain.isFailed(report("faultlab", Outcome.AS_EXPECTED, step)));
+  void violationFailsTheNormalRun() {
+    assertTrue(AgentMain.isFailed(report("test", Outcome.AS_EXPECTED, step(faults(1)))));
   }
 
   @Test
@@ -118,6 +120,18 @@ class AgentMainTest {
     assertThrows(
         IllegalStateException.class,
         () -> AgentMain.run("test", "http://localhost:1", NO_DATABASE, folder, folder, folder));
+  }
+
+  private static List<Violation> faults(int number) {
+    return Scorecard.FAULTS.stream()
+        .limit(number)
+        .map(fault -> new Violation(fault.rule(), fault.check(), "change 1", Map.of()))
+        .toList();
+  }
+
+  private static StepResult step(List<Violation> violations) {
+    return new StepResult(
+        1, "emp1", "GET", "/", null, null, 200, null, null, List.of(), violations);
   }
 
   private static RunReport report(String profile, Outcome outcome, StepResult... steps) {
