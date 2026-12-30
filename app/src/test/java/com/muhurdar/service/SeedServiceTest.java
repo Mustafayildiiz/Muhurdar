@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -122,6 +126,19 @@ class SeedServiceTest {
     assertEquals(2, savedDelegations.size());
     assertEquals(FIXED_NOW.plus(7, ChronoUnit.DAYS), savedDelegations.get(0).getEndsAt());
     assertEquals(FIXED_NOW.minus(1, ChronoUnit.DAYS), savedDelegations.get(1).getEndsAt());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"dev, 1", "'prod,demo', 1", "test, 0", "'test,faultlab', 0"})
+  void onlyDevAndDemoGetSampleRecords(String profiles, int times) {
+    MockEnvironment env = new MockEnvironment();
+    env.setActiveProfiles(profiles.split(","));
+    SeedService service = createService(env, "Seed12345", "DemoPass123");
+
+    service.seedIfEmpty();
+
+    assertEquals(11, savedUsers.size());
+    verify(sampleRecords, times(times)).create(eq(FIXED_NOW), any(), any(), any());
   }
 
   @Test

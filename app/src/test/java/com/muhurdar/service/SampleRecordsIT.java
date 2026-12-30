@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -115,18 +114,11 @@ class SampleRecordsIT {
                     String.class)));
   }
 
-  /** Every query finds the violations of a rule, independently of the services. */
+  /**
+   * Every query finds the violations of a rule, independently of the services. No rule tags: this
+   * looks at data, and the tests of a rule are those that try to break it.
+   */
   @Test
-  @Tag("R1")
-  @Tag("R2")
-  @Tag("R3")
-  @Tag("R5")
-  @Tag("R6")
-  @Tag("R7")
-  @Tag("R8")
-  @Tag("R9")
-  @Tag("R10")
-  @Tag("R11")
   void recordsKeepTheRules() {
     String decided = "s.decision IN ('APPROVED', 'REJECTED')";
     assertAll(
