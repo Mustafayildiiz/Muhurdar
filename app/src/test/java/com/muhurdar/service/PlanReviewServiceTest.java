@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.muhurdar.core.clock.ApplicationClock;
 import com.muhurdar.llm.LlmClient;
 import com.muhurdar.llm.LlmException;
 import com.muhurdar.llm.LlmRequest;
@@ -67,6 +68,18 @@ class PlanReviewServiceTest {
     runTasks();
 
     assertEquals(List.of(WARNING), service.warnings(STEPS, PLAN));
+  }
+
+  @Test
+  void plansOfSampleRecordsAreNotSent() {
+    ApplicationClock.runAt(
+        NOW.minus(Duration.ofDays(30)),
+        () -> assertEquals(List.of(), service.warnings(STEPS, PLAN)));
+    assertEquals(0, waiting.size());
+
+    service.warnings(STEPS, PLAN);
+
+    assertEquals(1, waiting.size(), "sent when somebody opens the record");
   }
 
   @Test

@@ -1,5 +1,6 @@
 package com.muhurdar.service;
 
+import com.muhurdar.core.clock.ApplicationClock;
 import com.muhurdar.llm.LlmClient;
 import com.muhurdar.llm.LlmException;
 import com.muhurdar.llm.LlmRequest;
@@ -112,6 +113,10 @@ public class PlanReviewService implements DisposableBean {
    */
   public List<String> warnings(String steps, String backoutPlan) {
     if (client == null || !StringUtils.hasText(backoutPlan)) {
+      return List.of();
+    }
+    if (ApplicationClock.moment().isPresent()) {
+      // The sample records of the demo: nobody reads this page, so the plan is not sent anywhere.
       return List.of();
     }
     Plan plan = new Plan(normalized(steps), normalized(backoutPlan));

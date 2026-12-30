@@ -34,7 +34,8 @@ import org.springframework.util.StringUtils;
 
 /**
  * Loads the fictional Atlas Teknoloji base dataset defined in docs/14-seed-data.md with dates
- * relative to the injected {@link Clock}. Seeding deliberately writes no audit log entries.
+ * relative to the injected {@link Clock}. The base set deliberately has no audit log entries; the
+ * {@link SampleRecords} of the profiles dev and demo write their own.
  */
 @Service
 public class SeedService {
@@ -56,6 +57,7 @@ public class SeedService {
   private final SodRuleRepository sodRuleRepository;
   private final UserPermissionRepository userPermissionRepository;
   private final DelegationRepository delegationRepository;
+  private final SampleRecords sampleRecords;
   private final String seedPassword;
   private final String demoPassword;
 
@@ -71,6 +73,7 @@ public class SeedService {
       SodRuleRepository sodRuleRepository,
       UserPermissionRepository userPermissionRepository,
       DelegationRepository delegationRepository,
+      SampleRecords sampleRecords,
       @Value("${muhurdar.seed.password:}") String seedPassword,
       @Value("${muhurdar.demo.password:}") String demoPassword) {
     this.environment = environment;
@@ -84,6 +87,7 @@ public class SeedService {
     this.sodRuleRepository = sodRuleRepository;
     this.userPermissionRepository = userPermissionRepository;
     this.delegationRepository = delegationRepository;
+    this.sampleRecords = sampleRecords;
     this.seedPassword = seedPassword;
     this.demoPassword = demoPassword;
   }
@@ -125,6 +129,10 @@ public class SeedService {
     seedSodRules(permissions, now);
     seedInitialUserPermissions(users, permissions, now);
     seedInitialDelegations(users, now);
+    // Tests count on a dataset without records.
+    if (demo || hasProfile("dev")) {
+      sampleRecords.create(now, users, systems, permissions);
+    }
   }
 
   private Map<Role, RoleEntity> seedRoles() {

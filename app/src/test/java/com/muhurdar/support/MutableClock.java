@@ -1,5 +1,6 @@
 package com.muhurdar.support;
 
+import com.muhurdar.core.clock.ApplicationClock;
 import com.muhurdar.core.clock.ClockConfig;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,6 +32,6 @@ public class MutableClock extends Clock {
 
   @Override
   public Instant instant() {
-    return now;
+    return ApplicationClock.moment().orElse(now);
   }
 }
