@@ -52,15 +52,19 @@ public final class TestAnalyst {
   /** Writes the report and the matrix and returns the report. */
   String run(Path reports) {
     TestGaps gaps = analyse();
-    String report = report(gaps);
+    String facts = facts(gaps);
     try {
       Files.createDirectories(reports);
-      Files.writeString(reports.resolve(REPORT_FILE), report);
       Files.writeString(reports.resolve(MATRIX_FILE), matrix(gaps));
+      // Before the question: whoever stops a model that takes too long still gets the gaps.
+      Files.writeString(
+          reports.resolve(REPORT_FILE), facts + "None: the language model has not answered.\n");
+      String report = facts + suggestions(gaps);
+      Files.writeString(reports.resolve(REPORT_FILE), report);
+      return report;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    return report;
   }
 
   TestGaps analyse() {
@@ -89,7 +93,8 @@ public final class TestAnalyst {
         tests, sources.untagged(), Files.exists(coverage) ? CoverageGap.read(coverage) : null);
   }
 
-  private String report(TestGaps gaps) {
+  /** Everything but the suggestions, which come last. */
+  private static String facts(TestGaps gaps) {
     StringBuilder text = new StringBuilder("# Test gap report\n\n");
     text.append("This report never fails the build.\n\n## Traceability\n\n");
     text.append(gaps.matrix());
@@ -118,7 +123,7 @@ public final class TestAnalyst {
       text.append("Unit and integration tests together, without the fault lab.\n\n");
       text.append(gaps.coverageTable());
     }
-    text.append("\n## Suggested tests\n\n").append(suggestions(gaps));
+    text.append("\n## Suggested tests\n\n");
     return text.toString();
   }
 
@@ -137,7 +142,7 @@ public final class TestAnalyst {
                   "=== Requirements ===\n"
                       + Requirements.read(root.resolve("docs")).rules()
                       + "\n=== Rules without a test ===\n"
-                      + gaps.list()
+                      + (gaps.missing().isEmpty() ? "None\n" : gaps.list())
                       + "\n=== Uncovered code of the services ===\n"
                       + (gaps.coverage() == null ? "Unknown\n" : gaps.coverageTable())
                       + "\n=== Existing tests ===\n"

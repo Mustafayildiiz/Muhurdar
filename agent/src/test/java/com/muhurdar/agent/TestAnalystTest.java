@@ -8,9 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.muhurdar.agent.RuleTest.Level;
 import com.muhurdar.agent.TestGaps.Missing;
+import com.muhurdar.llm.LlmClient;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -154,7 +157,33 @@ class TestAnalystTest {
     assertThrows(IllegalStateException.class, analyst::analyse);
   }
 
-  private TestAnalyst analyst(StubLlm llm) {
+  @Test
+  void gapsAreWrittenBeforeTheModelIsAsked() throws IOException {
+    Path report = root.resolve("out").resolve(TestAnalyst.REPORT_FILE);
+    List<String> found = new ArrayList<>();
+
+    analyst(
+            request -> {
+              found.add(read(report));
+              return "An idea";
+            })
+        .run(root.resolve("out"));
+
+    assertTrue(found.getFirst().contains("- R1: no positive test"), found.getFirst());
+    assertTrue(found.getFirst().contains("has not answered"), found.getFirst());
+    assertTrue(read(report).endsWith("> An idea\n"));
+    assertFalse(read(report).contains("has not answered"));
+  }
+
+  private static String read(Path file) {
+    try {
+      return Files.readString(file);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private TestAnalyst analyst(LlmClient llm) {
     return new TestAnalyst(root, llm);
   }
 
