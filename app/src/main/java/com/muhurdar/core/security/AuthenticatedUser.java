@@ -22,7 +22,7 @@ public record AuthenticatedUser(Long id, String username, Set<Role> roles)
   }
 
   /** The roles in the form Spring Security checks. */
-  static List<GrantedAuthority> authoritiesOf(Set<Role> roles) {
+  public static List<GrantedAuthority> authoritiesOf(Set<Role> roles) {
     return roles.stream()
         .<GrantedAuthority>map(role -> new SimpleGrantedAuthority("ROLE_" + role))
         .toList();

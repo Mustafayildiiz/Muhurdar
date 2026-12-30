@@ -16,6 +16,6 @@ public class ClockConfig {
 
   @Bean
   public Clock clock() {
-    return Clock.system(ISTANBUL_ZONE);
+    return new ApplicationClock(Clock.system(ISTANBUL_ZONE));
   }
 }

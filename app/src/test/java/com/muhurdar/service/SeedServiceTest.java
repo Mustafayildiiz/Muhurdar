@@ -47,6 +47,7 @@ class SeedServiceTest {
   private SodRuleRepository sodRuleRepository;
   private UserPermissionRepository userPermissionRepository;
   private DelegationRepository delegationRepository;
+  private SampleRecords sampleRecords;
   private List<User> savedUsers;
   private List<UserPermission> savedUserPermissions;
   private List<Delegation> savedDelegations;
@@ -61,6 +62,7 @@ class SeedServiceTest {
     sodRuleRepository = mock(SodRuleRepository.class);
     userPermissionRepository = mock(UserPermissionRepository.class);
     delegationRepository = mock(DelegationRepository.class);
+    sampleRecords = mock(SampleRecords.class);
     savedUsers = new ArrayList<>();
     savedUserPermissions = new ArrayList<>();
     savedDelegations = new ArrayList<>();
@@ -146,6 +148,7 @@ class SeedServiceTest {
         sodRuleRepository,
         userPermissionRepository,
         delegationRepository,
+        sampleRecords,
         seedPassword,
         demoPassword);
   }
