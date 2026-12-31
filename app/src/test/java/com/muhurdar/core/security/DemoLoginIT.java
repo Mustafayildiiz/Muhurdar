@@ -10,6 +10,7 @@ import com.muhurdar.support.MutableClock;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -106,6 +107,17 @@ class DemoLoginIT {
       assertEquals(302, client.login(account.getValue(), PASSWORD).statusCode());
       String home = client.get("/").body();
       assertTrue(home.contains("data-testid=\"menu-user\""), account.getValue());
+    }
+  }
+
+  @Test
+  void loginPageAlsoOffersTheOtherApprovers() throws Exception {
+    String page = client.get("/login").body();
+
+    for (String username : List.of("dir1", "mgr2", "owner2", "sec2")) {
+      assertTrue(page.contains("data-testid=\"demo-account-" + username + "\""), username);
+      assertTrue(page.contains("data-demo-username=\"" + username + "\""), username);
+      assertEquals(302, client.login(username, PASSWORD).statusCode());
     }
   }
 

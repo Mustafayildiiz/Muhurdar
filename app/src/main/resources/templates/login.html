@@ -76,6 +76,23 @@
                 data-testid="btn-fill"></button>
       </li>
     </ul>
+    <h3 class="md-demo-title" th:text="#{login.demo.others_title}"></h3>
+    <p class="md-login-intro" th:text="#{login.demo.others_intro}"></p>
+    <ul class="md-demo-list" data-testid="demo-other-approvers">
+      <li th:each="account : ${demoPanel.otherApprovers}" class="md-demo-account"
+          th:data-testid="${'demo-account-' + account.username}">
+        <span class="md-role">
+          <span class="md-icon md-icon-12" th:classappend="${'md-icon-' + account.role.icon}"
+                aria-hidden="true"></span>
+          <span th:text="#{${account.role.messageKey}}"></span>
+        </span>
+        <span class="md-demo-username" th:text="${account.username}"></span>
+        <button type="button" class="md-demo-fill" th:data-demo-username="${account.username}"
+                th:text="#{login.demo.fill}"
+                th:aria-label="#{login.demo.fill_for(${account.username})}"
+                data-testid="btn-fill"></button>
+      </li>
+    </ul>
     <div class="alert alert-info md-alert" data-testid="alert-demo-reset">
       <span class="md-icon md-icon-20 md-icon-info" aria-hidden="true"></span>
       <div>

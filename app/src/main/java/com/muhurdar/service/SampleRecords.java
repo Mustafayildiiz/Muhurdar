@@ -220,7 +220,7 @@ class SampleRecords {
               .filter(held -> held.getGrantedByChange() != null)
               .findFirst()
               .orElseThrow();
-      new Story("owner2")
+      new Story(systems.get("DWH").getOwner().getUsername())
           .act(
               at(10, NOON),
               none ->

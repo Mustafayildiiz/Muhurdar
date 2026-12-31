@@ -124,11 +124,11 @@ public class SeedService {
 
     Map<Role, RoleEntity> roles = seedRoles();
     Map<String, User> users = seedUsers(roles, passwordHash, demo, now);
-    Map<String, TargetSystem> systems = seedSystems(users, now);
+    Map<String, TargetSystem> systems = seedSystems(users, demo, now);
     Map<String, Permission> permissions = seedPermissions(systems, now);
     seedSodRules(permissions, now);
     seedInitialUserPermissions(users, permissions, now);
-    seedInitialDelegations(users, now);
+    seedInitialDelegations(users, demo, now);
     // Tests count on a dataset without records.
     if (demo || hasProfile("dev")) {
       sampleRecords.create(now, users, systems, permissions);
@@ -213,16 +213,20 @@ public class SeedService {
     return userRepository.save(user);
   }
 
-  private Map<String, TargetSystem> seedSystems(Map<String, User> users, Instant now) {
+  /**
+   * In the demo one person owns every system, so that visitors can follow a record from one account
+   * of the login page to the next.
+   */
+  private Map<String, TargetSystem> seedSystems(
+      Map<String, User> users, boolean demo, Instant now) {
+    User otherOwner = users.get(demo ? "owner1" : "owner2");
     Map<String, TargetSystem> systems = new HashMap<>();
     systems.put("ERP", createSystem("Muhasebe (ERP)", users.get("owner1"), RiskLevel.HIGH, now));
-    systems.put(
-        "HR", createSystem("İnsan Kaynakları (İK)", users.get("owner2"), RiskLevel.MEDIUM, now));
+    systems.put("HR", createSystem("İnsan Kaynakları (İK)", otherOwner, RiskLevel.MEDIUM, now));
     systems.put(
         "CRM", createSystem("Müşteri Yönetimi (CRM)", users.get("owner1"), RiskLevel.LOW, now));
-    systems.put("DWH", createSystem("Veri Ambarı", users.get("owner2"), RiskLevel.MEDIUM, now));
-    systems.put(
-        "PROD", createSystem("Üretim Sunucuları", users.get("owner2"), RiskLevel.HIGH, now));
+    systems.put("DWH", createSystem("Veri Ambarı", otherOwner, RiskLevel.MEDIUM, now));
+    systems.put("PROD", createSystem("Üretim Sunucuları", otherOwner, RiskLevel.HIGH, now));
     return systems;
   }
 
@@ -331,7 +335,7 @@ public class SeedService {
     userPermissionRepository.save(userPermission);
   }
 
-  private void seedInitialDelegations(Map<String, User> users, Instant now) {
+  private void seedInitialDelegations(Map<String, User> users, boolean demo, Instant now) {
     createDelegation(
         users.get("mgr1"), users.get("mgr2"), Role.MANAGER, now, now.plus(7, ChronoUnit.DAYS), now);
     createDelegation(
@@ -341,6 +345,16 @@ public class SeedService {
         now.minus(8, ChronoUnit.DAYS),
         now.minus(1, ChronoUnit.DAYS),
         now);
+    if (demo) {
+      // Security steps go to whoever has the fewest; sec1 is on the login page and decides all.
+      createDelegation(
+          users.get("sec2"),
+          users.get("sec1"),
+          Role.SECURITY,
+          now,
+          now.plus(30, ChronoUnit.DAYS),
+          now);
+    }
   }
 
   private void createDelegation(
