@@ -31,10 +31,12 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -123,9 +125,41 @@ class SeedServiceTest {
     assertEquals(FIXED_NOW.plus(60, ChronoUnit.DAYS), savedUserPermissions.get(0).getValidUntil());
     assertEquals(FIXED_NOW.plus(5, ChronoUnit.DAYS), savedUserPermissions.get(1).getValidUntil());
     assertEquals(FIXED_NOW.minus(1, ChronoUnit.DAYS), savedUserPermissions.get(2).getValidUntil());
-    assertEquals(2, savedDelegations.size());
+    assertEquals(3, savedDelegations.size());
     assertEquals(FIXED_NOW.plus(7, ChronoUnit.DAYS), savedDelegations.get(0).getEndsAt());
     assertEquals(FIXED_NOW.minus(1, ChronoUnit.DAYS), savedDelegations.get(1).getEndsAt());
+    Delegation security = savedDelegations.get(2);
+    assertEquals("sec2", security.getFromUser().getUsername());
+    assertEquals("sec1", security.getToUser().getUsername());
+    assertEquals(FIXED_NOW, security.getStartsAt());
+    assertEquals(FIXED_NOW.plus(30, ChronoUnit.DAYS), security.getEndsAt());
+  }
+
+  /** Tests, the test agent and the end-to-end flows count on the data of docs/14. */
+  @ParameterizedTest
+  @CsvSource({
+    "'prod,demo', 'owner1', 3",
+    "dev, 'owner1 owner2', 2",
+    "test, 'owner1 owner2', 2",
+    "'test,faultlab', 'owner1 owner2', 2"
+  })
+  void onlyTheDemoGivesEverySystemToOneOwner(String profiles, String owners, int delegations) {
+    MockEnvironment env = new MockEnvironment();
+    env.setActiveProfiles(profiles.split(","));
+    SeedService service = createService(env, "Seed12345", "DemoPass123");
+
+    service.seedIfEmpty();
+
+    ArgumentCaptor<TargetSystem> systems = ArgumentCaptor.forClass(TargetSystem.class);
+    verify(targetSystemRepository, times(5)).save(systems.capture());
+    assertEquals(
+        owners,
+        systems.getAllValues().stream()
+            .map(system -> system.getOwner().getUsername())
+            .distinct()
+            .sorted()
+            .collect(Collectors.joining(" ")));
+    assertEquals(delegations, savedDelegations.size());
   }
 
   @ParameterizedTest
