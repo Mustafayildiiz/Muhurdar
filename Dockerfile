@@ -20,6 +20,10 @@ RUN groupadd --system muhurdar && useradd --system --gid muhurdar muhurdar
 WORKDIR /app
 COPY --from=build --chown=muhurdar:muhurdar /workspace/app.jar /app/app.jar
 
+# The commit that the image was built from; /actuator/info shows it.
+ARG APP_VERSION=""
+ENV APP_VERSION=$APP_VERSION
+
 USER muhurdar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

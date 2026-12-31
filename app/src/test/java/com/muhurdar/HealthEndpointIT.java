@@ -17,7 +17,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "APP_VERSION=0123abc")
 @ActiveProfiles("test")
 @Testcontainers
 class HealthEndpointIT {
@@ -29,18 +31,29 @@ class HealthEndpointIT {
 
   @Test
   void actuatorHealthReturnsUpWithoutAuthentication() throws IOException, InterruptedException {
-    HttpClient client = HttpClient.newHttpClient();
-    HttpRequest request =
-        HttpRequest.newBuilder()
-            .uri(URI.create("http://localhost:" + port + "/actuator/health"))
-            .GET()
-            .build();
-
-    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    HttpResponse<String> response = get("/actuator/health");
 
     assertEquals(200, response.statusCode());
     assertTrue(
         response.body().contains("\"UP\""),
         "Expected health response to contain UP, got: " + response.body());
+  }
+
+  /** The deployment compares the version; nothing else of the environment may be public. */
+  @Test
+  void infoShowsOnlyTheVersionWithoutAuthentication() throws IOException, InterruptedException {
+    HttpResponse<String> response = get("/actuator/info");
+
+    assertEquals(200, response.statusCode());
+    assertEquals("{\"app\":{\"version\":\"0123abc\"}}", response.body());
+    assertEquals(302, get("/actuator/env").statusCode());
+  }
+
+  private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      HttpRequest request =
+          HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path)).build();
+      return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
   }
 }

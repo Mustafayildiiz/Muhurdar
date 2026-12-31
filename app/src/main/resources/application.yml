@@ -50,10 +50,19 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info
   endpoint:
     health:
       show-details: never
+  info:
+    # Shows the properties below "info" and nothing else of the environment.
+    env:
+      enabled: true
+
+info:
+  app:
+    # The deployment waits until the version that it sent answers.
+    version: ${APP_VERSION:}
 
 springdoc:
   api-docs:
