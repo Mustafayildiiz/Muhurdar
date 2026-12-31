@@ -45,6 +45,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 public class SecurityConfig {
 
   static final String HEALTH_ENDPOINT = "/actuator/health";
+  static final String INFO_ENDPOINT = "/actuator/info";
 
   private static final String CONTENT_SECURITY_POLICY =
       "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self';"
@@ -144,6 +145,7 @@ public class SecurityConfig {
                         "/login",
                         "/preferences/**",
                         HEALTH_ENDPOINT,
+                        INFO_ENDPOINT,
                         "/swagger-ui.html",
                         "/swagger-ui/**",
                         "/v3/api-docs/**")

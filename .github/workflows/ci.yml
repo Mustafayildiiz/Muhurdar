@@ -380,6 +380,7 @@ jobs:
           mv target/image/workspace/muhurdar-app-*.jar target/image/workspace/app.jar
           docker build --build-context build=./target/image \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --build-arg "APP_VERSION=$GITHUB_SHA" \
             --tag "$image" .
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$image"
@@ -399,16 +400,9 @@ jobs:
           curl --silent --show-error --fail --max-time 60 --output /dev/null \
             "${RENDER_DEPLOY_HOOK}&imgURL=$(jq -rn --arg image "$IMAGE" '$image | @uri')"
 
-      - name: Wait until the application is healthy
+      - name: Wait until the new version is live and healthy
         if: env.RENDER_DEPLOY_HOOK != '' && env.APP_URL != ''
         run: |
-          # A free instance needs about five minutes to start, and Render gives up after 15. Until then the previous version may answer.
-          deadline=$((SECONDS + 900))
-          until curl --silent --max-time 30 "${APP_URL%/}/actuator/health" | grep -q '"status":"UP"'; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::The application is not healthy after 15 minutes."
-              exit 1
-            fi
-            sleep 10
-          done
-          echo "Health check: \`UP\`" >> "$GITHUB_STEP_SUMMARY"
+          # A free instance needs about five minutes to start, and Render gives up after 15.
+          bash .github/scripts/wait_for_version.sh "$APP_URL" "$GITHUB_SHA" 960
+          echo "Live and healthy: \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
