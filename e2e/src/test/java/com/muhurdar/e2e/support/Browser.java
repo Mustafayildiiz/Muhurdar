@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Cookie;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
@@ -98,6 +99,20 @@ public final class Browser implements AutoCloseable {
 
   public String selected(String testId) {
     return new Select(find(testId)).getFirstSelectedOption().getDomAttribute("value");
+  }
+
+  /** What is in a text field now. */
+  public String value(String testId) {
+    return find(testId).getDomProperty("value");
+  }
+
+  public void awaitCookie(String name, String value) {
+    wait.withMessage("No cookie " + name + "=" + value)
+        .until(
+            ignored -> {
+              Cookie cookie = driver.manage().getCookieNamed(name);
+              return cookie != null && value.equals(cookie.getValue());
+            });
   }
 
   /** Attribute of the root element, for example the language or the theme of the page. */

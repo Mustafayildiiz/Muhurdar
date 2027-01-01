@@ -32,7 +32,7 @@ class PreferencesE2E extends BrowserTestBase {
   void chosenThemeIsUsedOnEveryPageAndKeptForTheNextLogin() {
     new LoginPage(browser).open().signIn("emp1");
 
-    browser.follow("btn-theme-dark");
+    chooseTheme("dark");
     assertTheme("dark");
     browser.follow("nav-changes");
     assertTheme("dark");
@@ -41,8 +41,27 @@ class PreferencesE2E extends BrowserTestBase {
     new LoginPage(browser).open().signIn("emp1");
     assertTheme("dark");
 
-    browser.follow("btn-theme-light");
+    chooseTheme("light");
     assertTheme("light");
+  }
+
+  @Test
+  void changingTheThemeKeepsWhatWasTyped() {
+    new LoginPage(browser).open();
+    browser.type("input-username", "emp1");
+
+    browser.click("radio-theme-dark");
+
+    assertAll(
+        () -> assertEquals("dark", browser.pageAttribute("data-bs-theme")),
+        () -> assertEquals("true", browser.attribute("radio-theme-dark", "aria-pressed")),
+        () -> assertEquals("emp1", browser.value("input-username")));
+  }
+
+  /** The page changes at once; the server has stored the theme when it answers with the cookie. */
+  private void chooseTheme(String theme) {
+    browser.click("btn-theme-" + theme);
+    browser.awaitCookie("muhurdar_theme", theme);
   }
 
   private void assertPage(String language, String title) {

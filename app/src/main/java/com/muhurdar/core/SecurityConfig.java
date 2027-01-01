@@ -48,8 +48,8 @@ public class SecurityConfig {
   static final String INFO_ENDPOINT = "/actuator/info";
 
   private static final String CONTENT_SECURITY_POLICY =
-      "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self';"
-          + " form-action 'self'; frame-ancestors 'none'";
+      "default-src 'self'; script-src 'self' 'inline-speculation-rules'; img-src 'self' data:;"
+          + " object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
   private static final String[] RECORD_CREATORS = names(EMPLOYEE, MANAGER, SYSTEM_OWNER, SECURITY);
   private static final String[] APPROVERS = names(MANAGER, SYSTEM_OWNER, SECURITY);

@@ -29,6 +29,9 @@ spring:
             paths: /css/**,/js/**,/img/**
 
 server:
+  # Pages are about a fifth of their size on the way to the browser.
+  compression:
+    enabled: true
   servlet:
     session:
       timeout: 30m
