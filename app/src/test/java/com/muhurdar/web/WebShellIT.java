@@ -122,6 +122,18 @@ class WebShellIT {
   }
 
   @Test
+  void pagesAreReadyForChangingTheThemeAndTheNextPageWithoutWaiting() throws Exception {
+    client.login("emp1", PASSWORD);
+
+    String home = client.get("/").body();
+
+    assertAll(
+        () -> assertEquals(2, home.split(" data-theme-switch", -1).length - 1),
+        () -> assertEquals(1, home.split(" data-theme-icon", -1).length - 1),
+        () -> assertTrue(home.contains("src=\"/js/prefetch-")));
+  }
+
+  @Test
   void loginPageHasNoDemoPanelOutsideTheDemoProfile() throws Exception {
     String page = client.get("/login").body();
 

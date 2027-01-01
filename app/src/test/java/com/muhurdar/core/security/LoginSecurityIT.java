@@ -281,6 +281,7 @@ class LoginSecurityIT {
       assertEquals("nosniff", response.headers().firstValue("X-Content-Type-Options").orElse(""));
       String csp = response.headers().firstValue("Content-Security-Policy").orElse("");
       assertTrue(csp.contains("default-src 'self'"));
+      assertTrue(csp.contains("script-src 'self' 'inline-speculation-rules';"));
       assertFalse(csp.contains("unsafe"));
     }
   }
