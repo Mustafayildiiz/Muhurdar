@@ -221,6 +221,7 @@ jobs:
         env:
           # Without the key only the recorded attacks run.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: mvn -B -pl agent -am compile exec:java -Dagent.profile=test
 
       - name: Show application log
@@ -263,6 +264,7 @@ jobs:
         env:
           # Without the key the report has no suggestions.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: mvn -B -pl agent -am compile exec:java@test-analyst
 
       - name: Upload test gap report
@@ -322,6 +324,7 @@ jobs:
         env:
           # Without the key only the recorded attacks run.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: mvn -B -pl agent -am compile exec:java -Dagent.profile=faultlab
 
       - name: Show application log

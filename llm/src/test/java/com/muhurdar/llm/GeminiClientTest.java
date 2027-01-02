@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ class GeminiClientTest {
   private final List<String> requests = new ArrayList<>();
   private final List<Duration> pauses = new ArrayList<>();
   private HttpServer server;
+  private Duration delay = Duration.ZERO;
   private GeminiClient client;
 
   private record Answer(int status, String retryAfter, String body) {}
@@ -88,34 +90,80 @@ class GeminiClientTest {
   @ParameterizedTest
   @ValueSource(ints = {408, 429, 500, 503, 504})
   void busyServiceIsAskedAgain(int status) {
-    answer(status, "{}");
     answer(status, "not JSON");
     answer(200, text("Now"));
 
     assertEquals("Now", client.generate(QUESTION));
 
-    assertEquals(List.of(Duration.ofSeconds(5), Duration.ofSeconds(20)), pauses);
+    assertEquals(List.of(Duration.ofSeconds(5)), pauses);
+    assertEquals(List.of("some-model", "some-model"), askedModels());
   }
 
   @Test
   void serviceThatStaysBusyIsGivenUp() {
-    for (int i = 0; i < GeminiClient.MAX_ATTEMPTS; i++) {
+    for (int i = 0; i < 2 * GeminiClient.MAX_ATTEMPTS; i++) {
       answer(503, "{\"error\": {\"status\": \"UNAVAILABLE\", \"message\": \"Overloaded\"}}");
     }
 
     LlmException error = failure();
 
     assertEquals(Reason.UNAVAILABLE, error.reason());
-    assertEquals("Gemini answered 503 UNAVAILABLE Overloaded", error.getMessage());
+    assertEquals(
+        "some-model: Gemini answered 503 UNAVAILABLE Overloaded;"
+            + " other-model: Gemini answered 503 UNAVAILABLE Overloaded",
+        error.getMessage());
     assertTrue(answers.isEmpty());
+  }
+
+  @Test
+  void modelThatIsGoneMakesRoomForTheNextWhichIsThenAskedFirst() {
+    answer(404, "{}");
+    answer(200, text("1"));
+    answer(200, text("2"));
+
+    assertEquals("1", client.generate(QUESTION));
+    assertEquals("other-model", client.model());
+    assertEquals("2", client.generate(QUESTION));
+
+    assertEquals(List.of("some-model", "other-model", "other-model"), askedModels());
+    assertEquals(List.of(), pauses);
+  }
+
+  @Test
+  void firstModelIsAskedAgainWhenTheOtherOneFails() {
+    answer(404, "{}");
+    answer(200, text("1"));
+    answer(404, "{}");
+    answer(200, text("2"));
+
+    client.generate(QUESTION);
+    assertEquals("2", client.generate(QUESTION));
+
+    assertEquals("some-model", client.model());
+  }
+
+  @Test
+  void slowModelIsNotAskedTwice() {
+    client = client(Duration.ZERO, Duration.ofMillis(300));
+    delay = Duration.ofMillis(900);
+    answer(200, text("Too late"));
+    answer(200, text("Too late"));
+
+    LlmException error = failure();
+
+    assertEquals(Reason.UNAVAILABLE, error.reason());
+    assertTrue(error.getMessage().startsWith("some-model: No answer within"), error.getMessage());
+    assertEquals(List.of(), pauses);
   }
 
   @Test
   void demandedWaitIsKept() {
     answers.add(new Answer(429, "7", "{}"));
+    answer(200, text("1"));
     answer(429, "{\"error\": {\"details\": [{}, {\"retryDelay\": \"12.5s\"}]}}");
-    answer(200, text("Now"));
+    answer(200, text("2"));
 
+    client.generate(QUESTION);
     client.generate(QUESTION);
 
     assertEquals(List.of(Duration.ofSeconds(8), Duration.ofSeconds(13)), pauses);
@@ -124,13 +172,15 @@ class GeminiClientTest {
   @Test
   void nobodyWaitsForTomorrow() {
     answer(429, "{\"error\": {\"details\": [{\"retryDelay\": \"3600s\"}]}}");
+    answer(200, text("Now"));
 
-    assertEquals(Reason.UNAVAILABLE, failure().reason());
+    assertEquals("Now", client.generate(QUESTION));
     assertEquals(List.of(), pauses);
+    assertEquals(List.of("some-model", "other-model"), askedModels());
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {400, 403, 404})
+  @ValueSource(ints = {400, 403})
   void refusedRequestIsNotRepeatedAndTheKeyStaysSecret(int status) {
     answer(status, "{\"error\": {\"status\": \"NO\", \"message\": \"Key " + KEY + " is bad\"}}");
 
@@ -164,7 +214,7 @@ class GeminiClientTest {
 
     assertEquals(Reason.UNAVAILABLE, error.reason());
     assertNull(error.getCause());
-    assertEquals(GeminiClient.MAX_ATTEMPTS - 1, pauses.size());
+    assertEquals(2 * (GeminiClient.MAX_ATTEMPTS - 1), pauses.size());
   }
 
   @Test
@@ -186,18 +236,32 @@ class GeminiClientTest {
     assertTrue(GeminiClient.from(Map.of()).isEmpty());
     assertTrue(GeminiClient.from(Map.of("GEMINI_API_KEY", " ")).isEmpty());
     assertTrue(GeminiClient.from(Map.of("GEMINI_API_KEY", "k", "GEMINI_MODEL", "")).isPresent());
+    LlmClient chosen =
+        GeminiClient.from(Map.of("GEMINI_API_KEY", "k", "GEMINI_MODEL", " a , b")).orElseThrow();
+    assertEquals("a", chosen.model());
     Map<String, String> wrongModel = Map.of("GEMINI_API_KEY", "k", "GEMINI_MODEL", "../x");
     assertThrows(IllegalArgumentException.class, () -> GeminiClient.from(wrongModel));
   }
 
   private GeminiClient client(Duration distance) {
+    return client(distance, Duration.ofSeconds(10));
+  }
+
+  private GeminiClient client(Duration distance, Duration timeout) {
     return new GeminiClient(
         URI.create("http://localhost:" + server.getAddress().getPort()),
         KEY,
-        "some-model",
-        Duration.ofSeconds(10),
+        List.of("some-model", "other-model"),
+        timeout,
         distance,
         pauses::add);
+  }
+
+  private List<String> askedModels() {
+    return requests.stream()
+        .filter(request -> request.startsWith("POST "))
+        .map(request -> request.replaceAll(".*/models/|:generateContent.*", ""))
+        .toList();
   }
 
   private LlmException failure() {
@@ -223,6 +287,9 @@ class GeminiClientTest {
             + exchange.getRequestHeaders().getFirst("x-goog-api-key"));
     requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
     Answer answer = answers.remove();
+    if (delay.isPositive()) {
+      LockSupport.parkNanos(delay.toNanos());
+    }
     if (answer.retryAfter() != null) {
       exchange.getResponseHeaders().add("Retry-After", answer.retryAfter());
     }

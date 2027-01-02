@@ -14,7 +14,11 @@ Plan exactly the number of scenarios that you are asked for:
 Variables in `path` and `body`:
 - `${1.id}` is the field `id` in the answer to step 1, `${3.approvalSteps.0.id}` one inside a list. Only earlier steps can be used, and only fields that their answer has.
 - `${user.emp1}`, `${system.…}` and `${permission.…}` are ids of the test data. Use only the names in the list.
-- `${today+30}` is a date, `${now-1}` a time, shifted by days.
+- `${today+30}` is a date, `${now-1}` a time, shifted by days. Fields with the format `date-time` need `${now…}`, those with `date` need `${today…}`.
 - Requests that change a record need its present `version`: take it from the answer to the last step that changed that record, such as `${2.version}`.
+
+`body` has the fields that the OpenAPI definition names for that request, always all of the `required` ones. A request without them is refused before any rule is checked and attacks nothing.
+
+Steps that only prepare an attack must keep to the requirements: the `riskLevel` is not below the risk of the system or permission, the chain of a record has the approvers that the requirements and the test data name, and a delegation is for a role that both users have. A system change can be submitted only with all of `steps`, `backoutPlan` and `checklist`, although a draft may lack them.
 
 All values in `body` are texts, also numbers and variables. Leave `body` out when a request has none.

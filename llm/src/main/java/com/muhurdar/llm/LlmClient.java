@@ -10,4 +10,9 @@ public interface LlmClient {
    * @throws LlmException when there is no answer
    */
   String generate(LlmRequest request);
+
+  /** The name of the model that gave the last answer. */
+  default String model() {
+    return "unknown";
+  }
 }

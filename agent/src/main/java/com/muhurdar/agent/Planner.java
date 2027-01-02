@@ -39,8 +39,56 @@ final class Planner {
    */
   List<Scenario> plan(
       OpenApi api, Collection<String> testData, List<Scenario> recorded, int scenarios) {
-    PlanSchema schema = new PlanSchema(scenarios, api.requestFields());
-    String input = input(api, testData, recorded, scenarios);
+    Set<String> taken = recorded.stream().map(Scenario::name).collect(Collectors.toSet());
+    return ask(
+        input(api, testData, recorded, scenarios),
+        scenarios,
+        api,
+        testData,
+        new Names(taken, null));
+  }
+
+  /**
+   * Shows the model what happened to scenarios that stopped before their attack.
+   *
+   * @param stopped the results of these scenarios
+   * @return a corrected version of each, with the same name
+   * @throws InvalidPlanException when no answer of the model is a valid plan
+   * @throws com.muhurdar.llm.LlmException when the model does not answer
+   */
+  List<Scenario> correct(
+      OpenApi api,
+      Collection<String> testData,
+      List<Scenario> recorded,
+      List<Scenario> plan,
+      List<ScenarioResult> stopped) {
+    Set<String> names = stopped.stream().map(ScenarioResult::name).collect(Collectors.toSet());
+    List<Scenario> scenarios = plan.stream().filter(s -> names.contains(s.name())).toList();
+    return ask(
+        input(api, testData, recorded, scenarios.size())
+            + section(
+                "Your scenarios that stopped before their attack",
+                Replay.JSON.writeValueAsString(scenarios))
+            + section(
+                "What happened to them; write a corrected version of each, with the same name",
+                Replay.JSON.writeValueAsString(stopped)),
+        scenarios.size(),
+        api,
+        testData,
+        new Names(Set.of(), names));
+  }
+
+  /**
+   * The names that the scenarios of a plan may have.
+   *
+   * @param taken those of other scenarios
+   * @param wanted the only ones that are possible; null when the model chooses them
+   */
+  private record Names(Set<String> taken, Set<String> wanted) {}
+
+  private List<Scenario> ask(
+      String input, int scenarios, OpenApi api, Collection<String> testData, Names names) {
+    PlanSchema schema = new PlanSchema(scenarios, api.requestBodies());
     String question = input;
     List<String> problems = List.of();
     for (int request = 1; request <= MAX_REQUESTS; request++) {
@@ -50,7 +98,7 @@ final class Planner {
       problems = new ArrayList<>();
       List<Scenario> plan = read(answer, schema, problems);
       if (problems.isEmpty()) {
-        check(plan, testData, recorded, problems);
+        check(plan, api, testData, names, problems);
       }
       if (problems.isEmpty()) {
         return plan;
@@ -80,20 +128,30 @@ final class Planner {
 
   private static void check(
       List<Scenario> plan,
+      OpenApi api,
       Collection<String> testData,
-      List<Scenario> recorded,
+      Names names,
       List<String> problems) {
-    Set<String> names = recorded.stream().map(Scenario::name).collect(Collectors.toSet());
+    Set<String> taken = new HashSet<>(names.taken());
     for (Scenario scenario : plan) {
       List<String> found = new ArrayList<>(ScenarioRules.problems(scenario));
-      if (!names.add(scenario.name())) {
+      if (!taken.add(scenario.name())) {
         found.add("The name is already taken");
+      }
+      if (names.wanted() != null && !names.wanted().contains(scenario.name())) {
+        found.add("Not the name of a scenario to correct");
       }
       if (scenario.steps().stream().noneMatch(Scenario.Step::isAttack)) {
         found.add("No step has a goal");
       }
       for (String unknown : unknownVariables(scenario, testData)) {
         found.add("Unknown variable: ${" + unknown + "}");
+      }
+      for (int i = 0; found.isEmpty() && i < scenario.steps().size(); i++) {
+        Scenario.Step step = scenario.steps().get(i);
+        for (String problem : api.problems(step.method(), step.path(), step.body())) {
+          found.add("Step " + (i + 1) + ": " + problem);
+        }
       }
       found.forEach(problem -> problems.add(scenario.name() + ": " + problem));
     }

@@ -6,8 +6,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -20,17 +23,23 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Asks Gemini through its REST API. Requests keep a distance from each other, because the free tier
- * allows only a few per minute, and are repeated when the service is busy.
+ * allows only a few per minute. Each model has its own quota and its own load, so the next one is
+ * asked when a model is busy, used up or gone.
  */
 public final class GeminiClient implements LlmClient {
 
   public static final String KEY_VARIABLE = "GEMINI_API_KEY";
   public static final String MODEL_VARIABLE = "GEMINI_MODEL";
 
-  /** Stable and part of the free tier (December 2026). */
-  static final String DEFAULT_MODEL = "gemini-3.8-flash";
+  /**
+   * Stable and part of the free tier (January 2027). The first one writes the best plans, the
+   * others answer faster and are less busy.
+   */
+  static final List<String> DEFAULT_MODELS =
+      List.of("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite");
 
-  static final int MAX_ATTEMPTS = 3;
+  /** For each model. */
+  static final int MAX_ATTEMPTS = 2;
 
   /** Whoever is told to wait longer has used up the day. */
   static final Duration MAX_WAIT = Duration.ofSeconds(60);
@@ -44,13 +53,17 @@ public final class GeminiClient implements LlmClient {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final HttpClient client;
-  private final URI address;
+  private final URI server;
+  private final List<String> models;
   private final String key;
   private final Duration timeout;
   private final Duration distance;
   private final Pause pause;
   private long lastRequest;
   private boolean asked;
+
+  /** The model that gave the last answer; it is asked first. */
+  private int current;
 
   /** Waits; a test only takes notes. */
   @FunctionalInterface
@@ -59,11 +72,19 @@ public final class GeminiClient implements LlmClient {
   }
 
   GeminiClient(
-      URI server, String key, String model, Duration timeout, Duration distance, Pause pause) {
-    if (!MODEL.matcher(model).matches()) {
-      throw new IllegalArgumentException("Not the name of a model: " + model);
+      URI server,
+      String key,
+      List<String> models,
+      Duration timeout,
+      Duration distance,
+      Pause pause) {
+    for (String model : models) {
+      if (!MODEL.matcher(model).matches()) {
+        throw new IllegalArgumentException("Not the name of a model: " + model);
+      }
     }
-    this.address = server.resolve("/v1beta/models/" + model + ":generateContent");
+    this.server = server;
+    this.models = List.copyOf(models);
     this.key = key;
     this.timeout = timeout;
     this.distance = distance;
@@ -73,19 +94,19 @@ public final class GeminiClient implements LlmClient {
 
   /**
    * The client for the key in {@value #KEY_VARIABLE}; empty when there is none. {@value
-   * #MODEL_VARIABLE} chooses another model.
+   * #MODEL_VARIABLE} chooses other models, separated by commas.
    */
   public static Optional<LlmClient> from(Map<String, String> environment) {
     // A secret that is not set reaches a CI job as an empty text.
     String key = environment.getOrDefault(KEY_VARIABLE, "").strip();
-    String model = environment.getOrDefault(MODEL_VARIABLE, "").strip();
+    String models = environment.getOrDefault(MODEL_VARIABLE, "").strip();
     return key.isEmpty()
         ? Optional.empty()
         : Optional.of(
             new GeminiClient(
                 GOOGLE,
                 key,
-                model.isEmpty() ? DEFAULT_MODEL : model,
+                models.isEmpty() ? DEFAULT_MODELS : List.of(models.split("\\s*,\\s*")),
                 TIMEOUT,
                 DISTANCE,
                 Thread::sleep));
@@ -93,23 +114,42 @@ public final class GeminiClient implements LlmClient {
 
   @Override
   public synchronized String generate(LlmRequest request) {
-    HttpRequest http =
-        HttpRequest.newBuilder(address)
-            .timeout(timeout)
-            .header("Content-Type", "application/json")
-            .header("x-goog-api-key", key)
-            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body(request))))
-            .build();
+    String body = JSON.writeValueAsString(body(request));
+    List<String> problems = new ArrayList<>();
     try {
-      return generate(http);
+      for (int i = 0; i < models.size(); i++) {
+        int next = (current + i) % models.size();
+        try {
+          String answer = ask(models.get(next), body);
+          current = next;
+          return answer;
+        } catch (LlmException e) {
+          if (e.reason() != Reason.UNAVAILABLE) {
+            throw e;
+          }
+          problems.add(models.get(next) + ": " + e.getMessage());
+        }
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new LlmException(Reason.UNAVAILABLE, "Interrupted");
     }
+    throw new LlmException(Reason.UNAVAILABLE, String.join("; ", problems));
   }
 
-  private String generate(HttpRequest request) throws InterruptedException {
-    Duration wait = FIRST_WAIT;
+  @Override
+  public synchronized String model() {
+    return models.get(current);
+  }
+
+  private String ask(String model, String body) throws InterruptedException {
+    HttpRequest request =
+        HttpRequest.newBuilder(server.resolve("/v1beta/models/" + model + ":generateContent"))
+            .timeout(timeout)
+            .header("Content-Type", "application/json")
+            .header("x-goog-api-key", key)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
     for (int attempt = 1; ; attempt++) {
       String problem;
       Optional<Duration> demanded = Optional.empty();
@@ -123,19 +163,26 @@ public final class GeminiClient implements LlmClient {
           return text(answer);
         }
         problem = "Gemini answered " + status + " " + describe(answer);
+        if (status == 404) {
+          // Models are taken out of service; another one may still be there.
+          throw new LlmException(Reason.UNAVAILABLE, problem);
+        }
         if (status != 408 && status != 429 && status < 500) {
           throw new LlmException(Reason.REFUSED, problem);
         }
         demanded = demandedWait(response, answer);
+      } catch (HttpTimeoutException e) {
+        // Asking again would cost as much time again.
+        throw new LlmException(
+            Reason.UNAVAILABLE, "No answer within " + timeout.toSeconds() + " seconds");
       } catch (IOException e) {
         problem = "Gemini cannot be reached: " + e.getClass().getSimpleName();
       }
-      Duration next = demanded.orElse(wait);
+      Duration next = demanded.orElse(FIRST_WAIT);
       if (attempt == MAX_ATTEMPTS || next.compareTo(MAX_WAIT) > 0) {
         throw new LlmException(Reason.UNAVAILABLE, problem);
       }
       pause.sleep(next);
-      wait = wait.multipliedBy(4);
     }
   }
 

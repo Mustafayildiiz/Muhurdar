@@ -149,7 +149,9 @@ public final class TestAnalyst {
                       + names(gaps),
                   null));
       StringBuilder text =
-          new StringBuilder("Written by a language model that has not seen the code: ideas.\n\n");
+          new StringBuilder("Written by ")
+              .append(llm.model())
+              .append(", a language model that has not seen the code: ideas.\n\n");
       // As a quotation, so that nothing in it can look like a part of the report.
       (answer.length() > MAX_LENGTH ? answer.substring(0, MAX_LENGTH) + "…" : answer)
           .lines()
