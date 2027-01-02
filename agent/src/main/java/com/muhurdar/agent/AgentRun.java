@@ -2,6 +2,7 @@ package com.muhurdar.agent;
 
 import com.muhurdar.agent.Reporter.Explanation;
 import com.muhurdar.agent.RunReport.Exploration;
+import com.muhurdar.agent.ScenarioResult.Outcome;
 import com.muhurdar.agent.ScenarioResult.Source;
 import com.muhurdar.llm.GeminiClient;
 import com.muhurdar.llm.LlmClient;
@@ -10,7 +11,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * One run: the recorded attacks, then new ones of the language model, then the report. Without the
@@ -19,6 +22,9 @@ import java.util.List;
 final class AgentRun {
 
   static final String PLANNED_FOLDER = "planned";
+
+  /** How often the model may correct scenarios that stopped before their attack. */
+  static final int MAX_CORRECTIONS = 2;
 
   private final ApiClient api;
   private final Executor executor;
@@ -69,20 +75,49 @@ final class AgentRun {
     if (free < 1) {
       return Exploration.skipped("The recorded scenarios already fill the run");
     }
+    Planner planner = new Planner(llm, requirements);
+    OpenApi definition = new OpenApi(api.openApi());
+    Set<String> testData = api.reset().keySet();
     List<Scenario> plan;
     try {
-      plan =
-          new Planner(llm, requirements)
-              .plan(new OpenApi(api.openApi()), api.reset().keySet(), recorded, free);
+      plan = new ArrayList<>(planner.plan(definition, testData, recorded, free));
     } catch (LlmException e) {
       return Exploration.skipped(e.reason() + ": " + e.getMessage());
     } catch (InvalidPlanException e) {
       return Exploration.skipped(e.getMessage());
     }
+    String planned = plan.size() + " new scenarios, planned by " + llm.model();
     // Before they run: whatever happens then, they can be replayed.
     Replay.write(reports.resolve(PLANNED_FOLDER), plan);
-    results.addAll(executor.run(plan, Source.PLANNED));
-    return new Exploration(true, plan.size() + " new scenarios");
+    List<ScenarioResult> found = new ArrayList<>(executor.run(plan, Source.PLANNED));
+    Set<String> corrected = new HashSet<>();
+    try {
+      for (int round = 1; round <= MAX_CORRECTIONS; round++) {
+        List<ScenarioResult> stopped = found.stream().filter(AgentRun::isStopped).toList();
+        if (stopped.isEmpty()) {
+          break;
+        }
+        for (Scenario scenario : planner.correct(definition, testData, recorded, plan, stopped)) {
+          plan.replaceAll(old -> old.name().equals(scenario.name()) ? scenario : old);
+          Replay.write(reports.resolve(PLANNED_FOLDER), plan);
+          ScenarioResult result = executor.run(List.of(scenario), Source.PLANNED).getFirst();
+          found.replaceAll(old -> old.name().equals(result.name()) ? result : old);
+          corrected.add(scenario.name());
+        }
+      }
+    } catch (LlmException | InvalidPlanException e) {
+      // What the first plan found counts.
+      planned += "; correction stopped: " + e.getMessage();
+    }
+    results.addAll(found);
+    return new Exploration(
+        true,
+        corrected.isEmpty() ? planned : planned + "; " + corrected.size() + " of them corrected");
+  }
+
+  /** It says nothing about a rule, so a corrected one may take its place. */
+  private static boolean isStopped(ScenarioResult result) {
+    return result.outcome() == Outcome.INCONCLUSIVE && result.violations().isEmpty();
   }
 
   private List<Explanation> explanations(Requirements requirements, List<ScenarioResult> results) {

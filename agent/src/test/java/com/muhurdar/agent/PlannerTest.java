@@ -35,7 +35,9 @@ class PlannerTest {
                    "responses": {"200": {"$ref": "#/components/schemas/Detail"}}}},
                  "/api/users": {"get": {"$ref": "#/components/schemas/Person"}}},
                "components": {"schemas": {
-                 "Version": {"properties": {"version": {}}},
+                 "Version": {"required": ["version"],
+                   "properties": {"version": {}, "list": {"type": "array"},
+                     "at": {"format": "date-time"}}},
                  "Detail": {"properties": {"steps": {"$ref": "#/components/schemas/Step"}}},
                  "Step": {"properties": {"detail": {"$ref": "#/components/schemas/Detail"}}},
                  "Person": {}}}}
@@ -70,11 +72,14 @@ class PlannerTest {
       assertFalse(input.contains(unwanted), unwanted);
     }
     assertEquals(
-        "{\"version\":{\"type\":\"string\"}}",
+        """
+        {"anyOf":[{"type":"object","properties":{"version":{"type":"string"},\
+        "list":{"type":"array","items":{"type":"string"}},"at":{"type":"string"}},\
+        "required":["version"],"additionalProperties":false}]}""",
         llm.requests
             .getFirst()
             .schema()
-            .at("/properties/scenarios/items/properties/steps/items/properties/body/properties")
+            .at("/properties/scenarios/items/properties/steps/items/properties/body")
             .toString());
   }
 
@@ -98,7 +103,13 @@ class PlannerTest {
         "\"rule\": \"R3\"         | \"rule\": \"R12\"          | enumeration",
         "\"actor\": \"emp1\"      | \"actor\": \"root\"        | enumeration",
         "\"goal\": \"R3\"         | \"expect\": {}             | expect",
-        "\"body\": {\"version\"   | \"body\": {\"other\"       | other",
+        "\"version\": \"0\"      | \"other\": \"0\"         | Step 1: The body needs the",
+        "\"version\": \"0\"      | \"version\": \"0\", \"b\": \"\" | cannot have the field b",
+        "\"version\": \"0\"      | \"version\": 0           | body",
+        "\"body\": {\"version\": \"0\"}, | ``                 | The body needs the field version",
+        "\"version\": \"0\"      | \"version\": \"0\", \"at\": \"${today+1}\" | at needs a time",
+        "/start                   | /begin                     | There is no request POST",
+        "\"POST\"                 | \"GET\"                    | There is no request GET",
         ", \"goal\": \"R3\"       | ``                         | No step has a goal",
         "r03-new                  | r01-old                    | already taken",
         "r03-new                  | ../../x                    | lower case letters",

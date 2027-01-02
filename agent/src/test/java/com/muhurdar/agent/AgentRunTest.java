@@ -128,6 +128,40 @@ class AgentRunTest {
   }
 
   @Test
+  void attackThatStopsEarlyIsCorrectedByTheModel() {
+    String stopped = plan("one", "two").replaceFirst("/api/changes\"", "/api/changes/99/start\"");
+    stopped = stopped.replaceFirst("\"body\": \\{\"title.*?}}", "\"body\": {\"version\": \"0\"}}");
+    StubLlm llm = new StubLlm(stopped, plan("two"), plan("one"));
+
+    RunReport report = run(llm);
+
+    assertEquals(3, llm.requests.size());
+    String toCorrect = llm.requests.get(1).input();
+    assertTrue(toCorrect.contains("NOT_FOUND"), toCorrect);
+    assertTrue(llm.requests.get(2).input().contains("Not the name of a scenario to correct"));
+    assertEquals(20, report.scenarios().size());
+    assertEquals("one", report.scenarios().get(18).name());
+    assertEquals(Outcome.AS_EXPECTED, report.scenarios().get(18).outcome());
+    assertTrue(report.exploration().reason().endsWith("; 1 of them corrected"));
+    assertEquals(
+        2,
+        Replay.read(folder.resolve("report/" + AgentRun.PLANNED_FOLDER)).getFirst().steps().size());
+  }
+
+  @Test
+  void correctionsComeToAnEnd() {
+    application.answer("POST /api/changes", 422, "{\"code\": \"VALIDATION_FAILED\"}");
+    String plan = plan("one", "two");
+    StubLlm llm = new StubLlm(plan, plan, plan, plan);
+
+    RunReport report = run(llm);
+
+    assertEquals(1 + AgentRun.MAX_CORRECTIONS, llm.requests.size());
+    assertEquals(Outcome.INCONCLUSIVE, report.scenarios().getLast().outcome());
+    assertFalse(AgentMain.isFailed(report));
+  }
+
+  @Test
   void withoutAKeyOnlyTheRecordedAttacksRun() {
     RunReport report = run(null);
 

@@ -19,22 +19,14 @@ final class PlanSchema {
   private final Schema schema;
 
   /**
-   * @param requestFields the fields that a body may have; without them the model leaves it empty
+   * @param requestBodies the schemas of the bodies that a request may have
    */
-  PlanSchema(int scenarios, Collection<String> requestFields) {
-    ObjectNode body = object();
-    for (String field : requestFields) {
-      if ("checklist".equals(field)) {
-        array(body, field, text());
-      } else {
-        properties(body).set(field, text());
-      }
-    }
+  PlanSchema(int scenarios, Collection<JsonNode> requestBodies) {
     ObjectNode step = object("actor", "method", "path");
     properties(step).set("actor", oneOf(ScenarioRules.ACTORS));
     properties(step).set("method", oneOf(ScenarioRules.METHODS));
     properties(step).set("path", text());
-    properties(step).set("body", body);
+    properties(step).set("body", body(requestBodies));
     properties(step).set("goal", oneOf(rules()));
     ObjectNode scenario = object("name", "rule", "description", "steps");
     properties(scenario).set("name", text());
@@ -49,6 +41,14 @@ final class PlanSchema {
     ((ObjectNode) properties(limited).get("scenarios"))
         .put("minItems", scenarios)
         .put("maxItems", scenarios);
+    // OpenApi knows which body belongs to a request and says more clearly what is wrong with it.
+    ((ObjectNode) limited.at("/properties/scenarios/items/properties/steps/items/properties"))
+        .putObject("body")
+        .put("type", "object")
+        .putObject("additionalProperties")
+        .putArray("type")
+        .add("string")
+        .add("array");
     schema =
         SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
             .getSchema(limited.toString(), InputFormat.JSON);
@@ -64,6 +64,30 @@ final class PlanSchema {
     return schema.validate(plan).stream()
         .map(error -> error.getInstanceLocation() + ": " + error.getMessage())
         .toList();
+  }
+
+  /**
+   * One alternative for each kind of body. Gemini writes the fields in the order of the schema and
+   * cannot go back: in one list of all fields it would lose those before the first one it writes.
+   */
+  private static ObjectNode body(Collection<JsonNode> requestBodies) {
+    ObjectNode body = JsonNodeFactory.instance.objectNode();
+    ArrayNode alternatives = body.putArray("anyOf");
+    for (JsonNode requestBody : requestBodies) {
+      ObjectNode alternative = object();
+      for (var field : requestBody.path("properties").properties()) {
+        if ("array".equals(field.getValue().path("type").asString(""))) {
+          array(alternative, field.getKey(), text());
+        } else {
+          properties(alternative).set(field.getKey(), text());
+        }
+      }
+      if (requestBody.has("required")) {
+        alternative.set("required", requestBody.get("required"));
+      }
+      alternatives.add(alternative);
+    }
+    return body;
   }
 
   private static List<String> rules() {
